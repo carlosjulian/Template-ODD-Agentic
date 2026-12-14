@@ -1,0 +1,70 @@
+<!-- AGENTE: Reemplaza `[NOMBRE DEL PROYECTO]`, `[ESCRIBIR PROYECTO]` y `[GESTOR_PAQUETES]` durante la inicialización. Mantén este README orientado a desarrolladores humanos. -->
+
+# [NOMBRE DEL PROYECTO]
+
+> **[ESCRIBIR PROYECTO]:** Descripción breve en 1-2 líneas del sistema, a quién sirve y qué problema de negocio resuelve.
+
+## Arquitectura y principios
+
+Este proyecto está estructurado como un **Monolito Modular con Arquitectura Hexagonal** y aislamiento **Multi-Tenant** en PostgreSQL (`Row-Level Security` + contexto implícito por petición), operado bajo el flujo ligero y verificable **ODD (Organic Driven Development)**.
+
+- **Stack base:** Next.js (App Router) · Node.js · TypeScript estricto · PostgreSQL · `[STACK_ORM_O_DRIVER]`
+- **Gobernanza de agentes:** [`AGENTS.md`](./AGENTS.md) (fuente canónica) + punteros delgados [`CLAUDE.md`](./CLAUDE.md) y [`GEMINI.md`](./GEMINI.md) + `.agents/skills/` (carga bajo demanda)
+- **Puerta única de calidad:** `bash scripts/verify.sh` (`--fast` produce `FAST_PASS`; completo produce `FULL_PASS`)
+
+## Tres niveles de guardrails (sin falsa seguridad)
+
+| Nivel | Mecanismo en este repositorio | Qué garantiza realmente |
+| :--- | :--- | :--- |
+| **Declarativo** | `AGENTS.md` y `.agents/skills/*/SKILL.md` | Orienta al agente; **no** constituye garantía preventiva por sí solo. |
+| **Detectivo** | `scripts/verify.sh`, `CANDIDATE_FINGERPRINT`, `check-docs-integrity.mjs`, diffs y pruebas | Detecta incumplimientos, mutaciones persistentes y regresiones. |
+| **Preventivo** | Permisos/sandbox del IDE corporativo, CI protegido y roles PostgreSQL sin `BYPASSRLS` | Impide técnicamente operaciones prohibidas. |
+
+## `FAST_PASS` y `FULL_PASS` frente a `Ready`
+
+- **`FAST_PASS` (`bash scripts/verify.sh --fast`):** Validación rápida para iteración local. No equivale a `FULL_PASS` ni a `Ready`.
+- **`FULL_PASS` (`bash scripts/verify.sh`):** Certifica las verificaciones completas asociadas a un `base_sha` y `CANDIDATE_FINGERPRINT` exactos. **No equivale automáticamente a `Ready`.**
+- **`Ready`:** Requiere cumplimiento de los requerimientos aplicables, `FULL_PASS` vigente sobre el candidato actual, revisión 4R independiente sobre ese mismo candidato cuando corresponda por riesgo, y **nunca autoriza automáticamente commit, push, PR, release ni despliegue**.
+- **Límite explícito de `CANDIDATE_FINGERPRINT`:** Compara el candidato al inicio y al final de `scripts/verify.sh` (incluyendo `HEAD`, cambios *staged*/*unstaged*, eliminaciones, binarios y archivos nuevos no ignorados). No es un sandbox y no garantiza detectar una modificación transitoria que ocurra y se revierta completamente a mitad de ejecución.
+
+## Arranque rápido (si inicializas una aplicación derivada)
+
+1. Abre tu agente en esta carpeta y dile:
+   > *"Lee `BOOTSTRAP-AGENT.md` en modo solo lectura y ayúdame a inicializar este proyecto."*
+2. Configura la lista de bloqueo nativa de tu IDE tomando como base [`.agents/security-deny-list.example.json`](./.agents/security-deny-list.example.json).
+3. Completa la definición inicial en [`docs/prd/problem-statement.md`](./docs/prd/problem-statement.md), [`docs/prd/prd.md`](./docs/prd/prd.md), [`docs/architecture/modular-monolith.md`](./docs/architecture/modular-monolith.md) y [`docs/adr/001-stack-datos-y-migraciones.md`](./docs/adr/001-stack-datos-y-migraciones.md).
+4. Establece el **Commit 0** (`chore: línea base inicial con arnés ODD V3`) para fijar una línea base estable (`HEAD`) antes de desarrollar el primer módulo.
+
+## Comandos principales
+
+```bash
+# Desarrollo local
+[GESTOR_PAQUETES] run dev
+
+# Verificación rápida durante iteración local (produce FAST_PASS)
+bash scripts/verify.sh --fast
+
+# Verificación completa obligatoria antes de revisión / Ready (produce FULL_PASS)
+bash scripts/verify.sh
+
+# Validar frontmatter de skills, ausencia de huérfanas, docs obligatorios y enlaces
+node scripts/check-docs-integrity.mjs
+```
+
+## Mapa rápido del repositorio
+
+| Ruta | Responsabilidad |
+| :--- | :--- |
+| [`AGENTS.md`](./AGENTS.md) | Índice operativo ODD, tabla de triggers y guardrails |
+| [`docs/prd/`](./docs/prd/problem-statement.md) | Problem Statement y PRD de producto (fuente de negocio) |
+| [`docs/architecture/`](./docs/architecture/modular-monolith.md) | Monolito modular y aislamiento multi-tenant |
+| [`docs/adr/`](./docs/adr/000-template.md) | Decisiones técnicas duraderas (el *por qué*) |
+| [`docs/codebase/`](./docs/codebase/repository-map.md) | Modelo mental, mapa, `learnings.md` con procedencia y `harness-capabilities.md` |
+| [`docs/tasks/README.md`](./docs/tasks/README.md) | Carpeta vacía por defecto; solo cuando falla el *Resume Test* |
+| `.agents/skills/` | Skills portables y locales con frontmatter YAML estándar |
+| `scripts/verify.sh` | Puerta determinista (`FAST_PASS` / `FULL_PASS` + `CANDIDATE_FINGERPRINT`) |
+| `src/modules/` | Dominios de negocio aislados con arquitectura hexagonal |
+| `src/shared/` | Contexto de tenant (`AsyncLocalStorage`), base de datos y utilidades transversales |
+| `src/agents/` | *(Opcional)* Sistemas de agentes de IA en producción |
+| `tests/` | Pruebas unitarias, integración, PostgreSQL real (cross-tenant) y E2E |
+| `template-meta/` | *(Solo repositorio maestro de la plantilla; se elimina al inicializar una app derivada)* |

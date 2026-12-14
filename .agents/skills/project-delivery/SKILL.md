@@ -1,0 +1,33 @@
+---
+name: project-delivery
+description: Entrega local, comandos canónicos, CI/CD, protección de compuertas y política de Pull Requests para [NOMBRE DEL PROYECTO].
+---
+
+<!-- AGENTE: Skill LOCAL del proyecto.
+Al inicializar una app derivada:
+1. Renombra esta carpeta a `.agents/skills/[PREFIJO_PROYECTO]-delivery/`.
+2. Actualiza el atributo `name:` del frontmatter arriba a `[PREFIJO_PROYECTO]-delivery` para que coincida exactamente con el nombre de la carpeta.
+3. Actualiza la ruta en `AGENTS.md` y reemplaza todos los marcadores `[...]`. -->
+
+# Skill: Entrega y Operaciones Locales (`[PREFIJO_PROYECTO]-delivery`)
+
+## Cuándo se activa
+Al configurar CI/CD, preparar un Pull Request, correr el pipeline completo de verificación o documentar una entrega de `[NOMBRE DEL PROYECTO]`.
+
+## Comandos canónicos del repositorio
+- Desarrollo: `[GESTOR_PAQUETES] run dev`
+- Verificación rápida (bucle diario → `FAST_PASS`): `bash scripts/verify.sh --fast`
+- Verificación completa (evidencia de candidato → `FULL_PASS`): `bash scripts/verify.sh`
+- Build de producción: `[GESTOR_PAQUETES] run build`
+
+## Política de Pull Requests y autoridad
+1. Usa la plantilla en [`assets/pull-request-template.md`](./assets/pull-request-template.md).
+2. Todo PR debe adjuntar la evidencia real `FULL_PASS` de `bash scripts/verify.sh` junto con su `base_sha` y `CANDIDATE_FINGERPRINT`.
+3. Si el diff tocó zonas *High-Risk* (incluidas compuertas de calidad), adjunta el JSON de veredicto de [`high-risk-4r-review`](../high-risk-4r-review/SKILL.md) (y el recheck independiente si hubo corrección) sobre ese mismo `CANDIDATE_FINGERPRINT`.
+4. Si se proponen nuevas dependencias en `package.json`, listar versiones exactas y justificación antes de instalar.
+5. **Entrega siempre humana:** `FULL_PASS` no equivale automáticamente a `Ready`, y `Ready` jamás autoriza commit, push, apertura de PR, merge ni deploy sin aprobación explícita.
+
+## Variables de entorno requeridas (solo nombres, nunca valores)
+- `DATABASE_URL`: conexión con rol restringido (`app_user`, sin `BYPASSRLS`).
+- `DATABASE_MIGRATION_URL`: conexión exclusiva para migraciones (`migrator`).
+- `[AGREGAR_OTRAS_VARIABLES_DEL_PROYECTO]`

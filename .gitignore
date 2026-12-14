@@ -1,0 +1,27 @@
+# Dependencias
+node_modules/
+.pnpm-store/
+
+# Next.js / Build
+.next/
+out/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+
+# Secretos y entorno (NUNCA versionar)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+
+# Logs y SO
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

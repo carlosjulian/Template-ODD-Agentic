@@ -1,0 +1,36 @@
+{
+  "_comment_agent": "AGENTE / HUMANO: Copia estas reglas a la configuración nativa de permisos de tu cliente de agente (.claude/settings.json, opencode.json, configuración de Codex/Antigravity, etc.) para convertir reglas declarativas en controles preventivos.",
+  "deny_read_paths": [
+    ".env",
+    ".env.*",
+    "!**/.env.example",
+    "**/*.pem",
+    "**/*.key",
+    "**/*.p12",
+    "**/*.pfx",
+    "~/.ssh/**",
+    "~/.aws/**",
+    "~/.kube/**",
+    "secrets/**"
+  ],
+  "require_human_approval_to_write": [
+    "scripts/verify.sh",
+    "scripts/check-docs-integrity.mjs",
+    "package.json",
+    ".dependency-cruiser.cjs",
+    "knip.json",
+    "tsconfig.json",
+    "eslint.config.*",
+    ".eslintrc*",
+    "vitest.config.*",
+    "playwright.config.*",
+    ".github/workflows/**"
+  ],
+  "deny_shell_patterns": [
+    "rm -rf /",
+    "git push --force",
+    "git reset --hard",
+    "DROP DATABASE",
+    "DROP SCHEMA"
+  ]
+}
