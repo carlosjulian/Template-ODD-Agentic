@@ -14,11 +14,14 @@
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-MODE="full"
-if [[ "${1:-}" == "--fast" ]]; then
-  MODE="fast"
-elif [[ -n "${1:-}" && "${1:-}" != "--full" ]]; then
-  echo "Uso: bash scripts/verify.sh [--fast | --full]" >&2
+case "${1---full}" in
+  --fast) MODE=fast ;;
+  --full) MODE=full ;;
+  --fingerprint-only) MODE=fingerprint ;;
+  *) MODE=invalid ;;
+esac
+if [[ "$MODE" == invalid || "$#" -gt 1 ]]; then
+  echo "Uso: bash scripts/verify.sh [--fast | --full | --fingerprint-only]" >&2
   exit 2
 fi
 
@@ -45,55 +48,68 @@ sort_nul_stream() {
   fi
 }
 
-is_sensitive_path() {
-  local p="$1"
-  if [[ "$p" =~ (^|/)\.env\.example$ ]]; then
+# Los productores Git se conectan por tuberías con pipefail: un error de
+# inventario nunca debe interpretarse como una lista vacía.
+check_index_flags() {
+  local entry tag flags LC_ALL=C
+  git ls-files -v -z | while IFS= read -r -d '' entry; do
+    tag="${entry:0:1}"
+    case "$tag" in
+      s) flags="assume-unchanged y skip-worktree" ;;
+      S) flags="skip-worktree" ;;
+      [a-z]) flags="assume-unchanged" ;;
+      *) continue ;;
+    esac
+    printf 'ERROR: índice con %s en %q. No se modificó el índice.\n' "$flags" "${entry:2}" >&2
     return 1
-  fi
-  if [[ "$p" =~ (^|/)\.env(\..+)?$ ]] || [[ "$p" =~ \.(pem|key|p12|pfx)$ ]] || [[ "$p" =~ (^|/)secrets/ ]]; then
-    return 0
-  fi
-  return 1
+  done
 }
 
-check_sensitive_paths() {
-  local rel_path
-  while IFS= read -r -d '' rel_path; do
-    if is_sensitive_path "$rel_path"; then
-      echo "ERROR: Archivo potencialmente sensible trackeado en Git ('$rel_path'). Retíralo del índice; verify.sh nunca lee ni certifica secretos." >&2
+check_path_list() {
+  local source="$1" p
+  # El ejemplo no exime a secrets/ ni a un directorio sensible padre.
+  # Rechazar también variantes de mayúsculas en sistemas sin distinción de caja.
+  while IFS= read -r -d '' p; do
+    if [[ "$p" =~ (^|/)secrets/ ]] ||
+       [[ "$p" =~ \.(pem|key|p12|pfx)(/|$) ]] ||
+       [[ "$p" =~ (^|/)\.env(\.[^/]*)?/ ]] ||
+       { [[ "$p" =~ (^|/)\.env(\.[^/]*)?$ ]] && [ "${p##*/}" != ".env.example" ]; }; then
+      printf 'ERROR: ruta sensible en %s: %q. No se procesan diffs.\n' "$source" "$p" >&2
       return 1
     fi
-  done < <(git ls-files -z)
-
-  while IFS= read -r -d '' rel_path; do
-    if is_sensitive_path "$rel_path"; then
-      echo "ERROR: Archivo potencialmente sensible no ignorado ('$rel_path'). Agrégalo a .gitignore o retíralo; verify.sh nunca lee ni certifica secretos." >&2
-      return 1
-    fi
-  done < <(git ls-files --others --exclude-standard -z)
+  done
 }
+
+check_sensitive_paths() (
+  shopt -s nocasematch
+  git ls-tree -r -z --name-only HEAD | check_path_list HEAD || return 1
+  git ls-files -z | check_path_list índice || return 1
+  git ls-files --others --exclude-standard -z | check_path_list 'archivos nuevos' || return 1
+)
 
 compute_candidate_fingerprint() {
-  local base_sha="$1"
-  local staged_hash unstaged_hash rel_path file_hash
-
+  local head_sha="$1" staged_hash unstaged_hash rel_path file_hash
+  check_index_flags || return 1
   check_sensitive_paths || return 1
 
-  staged_hash="$(git diff --cached --binary --no-ext-diff --full-index --no-color HEAD | sha256_stream)" || return 1
-  unstaged_hash="$(git diff --binary --no-ext-diff --full-index --no-color | sha256_stream)" || return 1
+  staged_hash="$(git diff --cached --binary --no-ext-diff --no-textconv --full-index --no-color HEAD | sha256_stream)" || return 1
+  unstaged_hash="$(git diff --binary --no-ext-diff --no-textconv --full-index --no-color | sha256_stream)" || return 1
 
   {
-    printf 'HEAD:%s\n' "$base_sha"
-    printf 'STAGED:%s\n' "$staged_hash"
-    printf 'UNSTAGED:%s\n' "$unstaged_hash"
+    printf 'HEAD:%s\nSTAGED:%s\nUNSTAGED:%s\n' "$head_sha" "$staged_hash" "$unstaged_hash"
+    git ls-files --others --exclude-standard -z | sort_nul_stream |
     while IFS= read -r -d '' rel_path; do
       if [[ -L "$rel_path" ]]; then
-        printf 'UNTRACKED_SYMLINK:%s:%s\n' "$(readlink "$rel_path")" "$rel_path"
+        file_hash="$(readlink "$rel_path" | sha256_stream)" || return 1
+        printf 'UNTRACKED_SYMLINK:%s:%s\0' "$file_hash" "$rel_path"
       elif [[ -f "$rel_path" ]]; then
         file_hash="$(sha256_stream < "$rel_path")" || return 1
-        printf 'UNTRACKED_FILE:%s:%s\n' "$file_hash" "$rel_path"
+        printf 'UNTRACKED_FILE:%s:%s\0' "$file_hash" "$rel_path"
+      else
+        printf 'ERROR: archivo nuevo no comprobable: %q\n' "$rel_path" >&2
+        return 1
       fi
-    done < <(git ls-files --others --exclude-standard -z | sort_nul_stream)
+    done
   } | sha256_stream
 }
 
@@ -118,25 +134,43 @@ run_pkg_script() {
   fi
 }
 
-echo "==> [1/7] Entorno, línea base Git y huella inicial del candidato"
+[[ "$MODE" == fingerprint ]] || echo "==> [1/7] Entorno, línea base Git y huella inicial del candidato"
 command -v git  >/dev/null 2>&1 || { echo "ERROR: git es obligatorio para calcular CANDIDATE_FINGERPRINT. No se emite certificación." >&2; exit 1; }
-command -v node >/dev/null 2>&1 || { echo "ERROR: node no está instalado." >&2; exit 1; }
-command -v "$PKG_MGR" >/dev/null 2>&1 || { echo "ERROR: $PKG_MGR no está instalado." >&2; exit 1; }
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "ERROR: Este directorio no es un repositorio Git válido. No se emite certificación." >&2
   exit 1
 fi
 
-if ! BASE_SHA="$(git rev-parse --verify HEAD 2>/dev/null)"; then
+# REVIEW_BASE_SHA es el inicio fijo de la unidad (lo proporciona quien revisa).
+# No se deduce de HEAD ni entra en la huella. El alcance se obtiene con
+# git diff "$REVIEW_BASE_SHA" más el inventario nuevo no ignorado; ver 4R.
+# CANDIDATE_HEAD_SHA es el HEAD actual, no la base de revisión.
+if [[ -n "${REVIEW_BASE_SHA:-}" ]]; then
+  if [[ ! "$REVIEW_BASE_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] ||
+     [[ "$(git cat-file -t "$REVIEW_BASE_SHA" 2>/dev/null)" != commit ]]; then
+    echo "ERROR: REVIEW_BASE_SHA debe identificar un commit existente por su SHA completo." >&2
+    exit 1
+  fi
+  echo "REVIEW_BASE_SHA: $REVIEW_BASE_SHA"
+fi
+
+if ! CANDIDATE_HEAD_SHA="$(git rev-parse --verify HEAD 2>/dev/null)"; then
   echo "ERROR: No existe línea base HEAD (Commit 0). Establece el Commit 0 antes de certificar un candidato." >&2
   exit 1
 fi
 
-INITIAL_RAW="$(compute_candidate_fingerprint "$BASE_SHA")" || exit 1
+INITIAL_RAW="$(compute_candidate_fingerprint "$CANDIDATE_HEAD_SHA")" || exit 1
 INITIAL_FINGERPRINT="sha256:${INITIAL_RAW}"
-echo "BASE_SHA: $BASE_SHA"
+echo "CANDIDATE_HEAD_SHA: $CANDIDATE_HEAD_SHA"
+if [[ "$MODE" == fingerprint ]]; then
+  echo "CANDIDATE_FINGERPRINT: $INITIAL_FINGERPRINT"
+  exit 0
+fi
 echo "CANDIDATE_FINGERPRINT (inicio): $INITIAL_FINGERPRINT"
+command -v node >/dev/null 2>&1 || { echo "ERROR: node no está instalado." >&2; exit 1; }
+command -v "$PKG_MGR" >/dev/null 2>&1 || { echo "ERROR: $PKG_MGR no está instalado." >&2; exit 1; }
+
 
 echo "==> [2/7] Integridad de documentación, AGENTS.md, frontmatter y enlaces"
 node scripts/check-docs-integrity.mjs
@@ -155,7 +189,7 @@ run_pkg_script "test:integration" "true"
 
 if [[ "$MODE" == "full" ]]; then
   echo "==> [6/7] PostgreSQL real (Testcontainers / RLS) y Evals de agentes"
-  command -v docker >/dev/null 2>&1 || { echo "ERROR: Docker es obligatorio para FULL_PASS (nunca omitir tests de Postgres)." >&2; exit 1; }
+  command -v docker >/dev/null 2>&1 || { echo "ERROR: Docker es obligatorio para verificar PostgreSQL." >&2; exit 1; }
   run_pkg_script "test:postgres" "true"
 
   if [[ -d "src/agents/evals" ]]; then
@@ -167,15 +201,15 @@ if [[ "$MODE" == "full" ]]; then
   run_pkg_script "test:e2e" "true"
 fi
 
-FINAL_BASE_SHA="$(git rev-parse --verify HEAD)" || exit 1
-FINAL_RAW="$(compute_candidate_fingerprint "$FINAL_BASE_SHA")" || exit 1
+FINAL_CANDIDATE_HEAD_SHA="$(git rev-parse --verify HEAD)" || exit 1
+FINAL_RAW="$(compute_candidate_fingerprint "$FINAL_CANDIDATE_HEAD_SHA")" || exit 1
 FINAL_FINGERPRINT="sha256:${FINAL_RAW}"
 
-if [[ "$BASE_SHA" != "$FINAL_BASE_SHA" ]] || [[ "$INITIAL_FINGERPRINT" != "$FINAL_FINGERPRINT" ]]; then
+if [[ "$CANDIDATE_HEAD_SHA" != "$FINAL_CANDIDATE_HEAD_SHA" ]] || [[ "$INITIAL_FINGERPRINT" != "$FINAL_FINGERPRINT" ]]; then
   echo "" >&2
   echo "ERROR: El candidato cambió durante la verificación. Certificación INVALIDADA." >&2
-  echo "  Inicio -> BASE_SHA=$BASE_SHA  CANDIDATE_FINGERPRINT=$INITIAL_FINGERPRINT" >&2
-  echo "  Final  -> BASE_SHA=$FINAL_BASE_SHA  CANDIDATE_FINGERPRINT=$FINAL_FINGERPRINT" >&2
+  echo "  Inicio -> CANDIDATE_HEAD_SHA=$CANDIDATE_HEAD_SHA  CANDIDATE_FINGERPRINT=$INITIAL_FINGERPRINT" >&2
+  echo "  Final  -> CANDIDATE_HEAD_SHA=$FINAL_CANDIDATE_HEAD_SHA  CANDIDATE_FINGERPRINT=$FINAL_FINGERPRINT" >&2
   git status --short >&2 || true
   exit 1
 fi
@@ -183,12 +217,12 @@ fi
 echo ""
 if [[ "$MODE" == "fast" ]]; then
   echo "STATUS: FAST_PASS"
-  echo "BASE_SHA: $BASE_SHA"
+  echo "CANDIDATE_HEAD_SHA: $CANDIDATE_HEAD_SHA"
   echo "CANDIDATE_FINGERPRINT: $FINAL_FINGERPRINT"
   echo "NOTA: FAST_PASS aplica solo a iteración local; NO equivale a FULL_PASS ni a Ready."
 else
   echo "STATUS: FULL_PASS"
-  echo "BASE_SHA: $BASE_SHA"
+  echo "CANDIDATE_HEAD_SHA: $CANDIDATE_HEAD_SHA"
   echo "CANDIDATE_FINGERPRINT: $FINAL_FINGERPRINT"
   echo "NOTA: FULL_PASS certifica controles automáticos sobre este candidato, pero NO equivale automáticamente a Ready ni autoriza commit/push/PR/deploy."
 fi

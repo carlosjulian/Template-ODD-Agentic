@@ -21,9 +21,14 @@ Cada unidad de entrega (commit o PR) debe ser:
 <tipo>(<módulo-o-alcance>): <resumen imperativo corto>
 
 - Por qué: <motivo de negocio o técnico>
-- Verificación: FULL_PASS · base_sha=<sha> · candidate_fingerprint=sha256:<huella>
+- Verificación: <referencia externa a los controles previos al commit>
 ```
 Tipos permitidos: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `security`.
+
+## Alcance y vigencia
+Fija `REVIEW_BASE_SHA` al inicio de la unidad, incluso si incluye varios commits. Examina `git diff "$REVIEW_BASE_SHA"` junto con `git diff --cached`, `git diff` y los archivos nuevos no ignorados de `git ls-files --others --exclude-standard`.
+
+`CANDIDATE_HEAD_SHA` es el HEAD actual. `CANDIDATE_FINGERPRINT` cubre ese HEAD, los diffs staged/unstaged y los nuevos no ignorados. Crear el commit cambia el candidato: vuelve a verificar y, si aplica, renueva 4R antes de entregar. Guarda la evidencia en PR, CI, terminal o `.odd-evidence/` ignorada.
 
 ## Regla de autoridad
 **Nunca ejecutes `git commit`, `git push` ni abras un PR sin autorización explícita del usuario.** Incluso el estado `Ready` no autoriza entrega automática.

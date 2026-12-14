@@ -2,11 +2,22 @@
 // AGENTE: Validador ligero sin dependencias externas.
 // Verifica:
 // 1. Presupuesto de líneas de AGENTS.md (<= 150) y registro válido de skills.
-// 2. Frontmatter YAML estándar en todas las skills (name == carpeta, description válida).
+// 2. Subconjunto YAML estricto en todas las skills (name == carpeta, description válida).
 // 3. Cero skills huérfanas en `.agents/skills/` sin registro en AGENTS.md.
 // 4. Existencia de documentos obligatorios (incluyendo docs/prd/prd.md).
 // 5. Integridad de enlaces Markdown relativos en README.md, docs/, skills y archivos raíz,
 //    ignorando bloques de código, código inline, comentarios HTML y marcadores `[...]`/`<...>`.
+
+// Subconjunto: solo name y description, escalares de una línea. Comillas
+// dobles con escapes JSON o simples con apóstrofes duplicados; sin etiquetas,
+// alias, colecciones, comentarios finales ni bloques YAML.
+// Markdown: enlaces inline, definiciones de una línea (también no usadas)
+// y usos [texto][id] / [id][]. Los usos abreviados [id] se comprueban por
+// su definición para no confundir marcadores. No se interpretan HTML, bloques
+// por sangría, escapes Markdown, etiquetas anidadas, definiciones en citas o
+// listas, destinos sin delimitar con paréntesis anidados ni títulos multilínea.
+// Los spans con uno o más backticks se limitan a un párrafo; no se resuelven
+// escapes de delimitadores ni cercas anidadas en contenedores Markdown.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -28,61 +39,30 @@ function normalizeRel(p) {
   return p.split(path.sep).join("/").replace(/^\.\//, "");
 }
 
-function stripCommentsAndCodeBlocks(rawText) {
-  const lines = rawText.split(/\r?\n/);
-  const kept = [];
-  let inFence = false;
-  let fenceChar = "";
-  let inHtmlComment = false;
-
-  for (let i = 0; i < lines.length; i += 1) {
-    let line = lines[i];
-
-    if (inFence) {
-      if (new RegExp(`^\\s*${fenceChar}{3,}\\s*$`).test(line)) {
-        inFence = false;
-        fenceChar = "";
-      }
-      kept.push("");
-      continue;
+function stripCommentsAndCodeBlocks(rawText, keepInline = true) {
+  const source = rawText.replace(/\r\n/g, "\n");
+  // Consumir el primer delimitador real y saltar hasta su cierre. Un ejemplo
+  // de comentario dentro de código no puede ocultar los enlaces siguientes.
+  const tokens = /^[ \t]*(\x60{3,}|~{3,})[^\n]*|<!--|(?<!\x60)(\x60+)(?!\x60)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!\x60)\2(?!\x60)/gm;
+  let clean = "";
+  let cursor = 0;
+  let token;
+  while ((token = tokens.exec(source)) !== null) {
+    const [, fence, inline] = token;
+    if (inline && keepInline) continue; // Rutas del registro en AGENTS.md.
+    if (fence) {
+      const close = new RegExp("^[ \\t]*" + fence[0] + "{" + fence.length + ",}[ \\t]*$", "gm");
+      close.lastIndex = tokens.lastIndex;
+      tokens.lastIndex = close.exec(source) ? close.lastIndex : source.length;
+    } else if (!inline) {
+      const end = source.indexOf("-->", tokens.lastIndex);
+      tokens.lastIndex = end < 0 ? source.length : end + 3;
     }
-
-    const fenceMatch = line.match(/^\s*(```|~~~)/);
-    if (fenceMatch) {
-      inFence = true;
-      fenceChar = fenceMatch[1][0];
-      kept.push("");
-      continue;
-    }
-
-    if (inHtmlComment) {
-      const endIdx = line.indexOf("-->");
-      if (endIdx !== -1) {
-        line = line.slice(endIdx + 3);
-        inHtmlComment = false;
-      } else {
-        kept.push("");
-        continue;
-      }
-    }
-
-    // Remover comentarios HTML de una línea o inicio de comentario multilínea
-    while (true) {
-      const startIdx = line.indexOf("<!--");
-      if (startIdx === -1) break;
-      const endIdx = line.indexOf("-->", startIdx + 4);
-      if (endIdx !== -1) {
-        line = line.slice(0, startIdx) + line.slice(endIdx + 3);
-      } else {
-        line = line.slice(0, startIdx);
-        inHtmlComment = true;
-        break;
-      }
-    }
-
-    kept.push(line);
+    clean += source.slice(cursor, token.index);
+    clean += source.slice(token.index, tokens.lastIndex).replace(/[^\n]/g, " ");
+    cursor = tokens.lastIndex;
   }
-  return kept;
+  return (clean + source.slice(cursor)).split("\n");
 }
 
 function validateSkillFrontmatter(skillAbsPath, expectedDirName) {
@@ -108,29 +88,34 @@ function validateSkillFrontmatter(skillAbsPath, expectedDirName) {
     return;
   }
 
-  const meta = {};
-  let currentKey = null;
+  const meta = Object.create(null);
   for (let i = 1; i < endIdx; i += 1) {
     const line = lines[i];
-    if (!line.trim() || line.trim().startsWith("#")) continue;
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    const kv = line.match(/^(name|description):[ \t]+(.+)$/);
+    if (!kv) return fail(`${rel}:${i + 1}: se requiere name o description sin sangría, como escalar simple.`);
+    const [, key, rawValue] = kv;
+    if (Object.hasOwn(meta, key)) return fail(`${rel}:${i + 1}: clave duplicada: ${key}.`);
 
-    if (/^\s+/.test(line) && currentKey) {
-      meta[currentKey] = `${meta[currentKey]} ${line.trim()}`.trim();
-      continue;
-    }
-
-    const kv = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
-    if (!kv) {
-      fail(`${rel}:${i + 1}: línea inválida dentro del frontmatter YAML ('${line}').`);
-      return;
-    }
-    const key = kv[1];
-    let val = kv[2].trim();
-    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-      val = val.slice(1, -1).trim();
+    let val = rawValue.trim();
+    if (val.startsWith('"')) {
+      try {
+        val = JSON.parse(val);
+      } catch {
+        return fail(`${rel}:${i + 1}: comillas o escapes inválidos en ${key}.`);
+      }
+    } else if (val.startsWith("'")) {
+      if (!/^'(?:[^']|'')*'$/.test(val)) {
+        return fail(`${rel}:${i + 1}: comillas simples inválidas en ${key}.`);
+      }
+      val = val.slice(1, -1).replaceAll("''", "'");
+    } else if (
+      /^[\[\]{}|>!&*#%@\x60,]|^[-?:](?:\s|$)|:(?:\s|$)|\s#/.test(val) ||
+      /^(?:null|true|false|~|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)$/i.test(val)
+    ) {
+      return fail(`${rel}:${i + 1}: ${key} debe ser texto escalar; use comillas para valores ambiguos.`);
     }
     meta[key] = val;
-    currentKey = key;
   }
 
   if (!meta.name) {
@@ -141,7 +126,7 @@ function validateSkillFrontmatter(skillAbsPath, expectedDirName) {
     fail(`${rel}: 'name' en frontmatter ('${meta.name}') no coincide con el nombre de la carpeta ('${expectedDirName}').`);
   }
 
-  if (!meta.description || meta.description.length < 10) {
+  if (!meta.description || [...meta.description.trim()].length < 10) {
     fail(`${rel}: el frontmatter YAML debe incluir una 'description' no vacía (mínimo 10 caracteres).`);
   }
 }
@@ -162,36 +147,49 @@ function collectMarkdownFiles(dirAbs, acc = []) {
 function validateRelativeLinks(mdAbsPath) {
   const relFile = normalizeRel(path.relative(ROOT, mdAbsPath));
   const raw = fs.readFileSync(mdAbsPath, "utf8");
-  const cleanLines = stripCommentsAndCodeBlocks(raw);
-  const linkRe = /!?\[[^\]]*\]\(([^)]+)\)/g;
+  const lines = stripCommentsAndCodeBlocks(raw, false);
+  const definitions = new Set();
+  const normalizeId = id => id.trim().replace(/\s+/g, " ").toLowerCase();
+  const definition = /^ {0,3}\[([^\]]+)\]:[ \t]*(.*)$/;
+  const inline = /!?\[[^\]]*\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g;
+  const reference = /!?\[([^\]]+)\]\[([^\]]*)\]/g;
 
-  for (let i = 0; i < cleanLines.length; i += 1) {
-    // Eliminar spans de código inline para no validar ejemplos entre backticks
-    const lineNoInline = cleanLines[i].replace(/`[^`]*`/g, "");
-    for (const match of lineNoInline.matchAll(linkRe)) {
-      let target = match[1].trim();
-      if (!target) continue;
+  function checkTarget(value, lineNumber) {
+    let target = value.trim();
+    if (!target || /[\[\]]/.test(target)) return;
+    if (target.startsWith("<") && target.endsWith(">")) {
+      if (/^<[^./\\#?<>]+>$/.test(target)) return; // marcador <id>
+      target = target.slice(1, -1);
+    }
+    if (/[<>]/.test(target) || /^(?:[a-z][\w+.-]*:|\/\/|#)/i.test(target)) return;
+    const relative = target.split(/[?#]/, 1)[0];
+    if (!relative) return;
+    let dest;
+    try {
+      dest = decodeURIComponent(relative);
+    } catch {
+      return fail(`${relFile}:${lineNumber}: codificación inválida en enlace.`);
+    }
+    if (!fs.existsSync(path.resolve(path.dirname(mdAbsPath), dest))) {
+      fail(`${relFile}:${lineNumber}: enlace relativo roto -> '${target}'`);
+    }
+  }
 
-      // Extraer destino antes de un posible título opcional `[t](ruta "título")`
-      target = target.split(/\s+/)[0];
-      if (target.startsWith("<") && target.endsWith(">")) {
-        target = target.slice(1, -1);
-      }
-
-      // Ignorar URLs externas, anclas internas y marcadores de inicialización
-      if (
-        /^(https?:|mailto:|tel:|#)/i.test(target) ||
-        /[\[\]<>]/.test(target)
-      ) {
-        continue;
-      }
-
-      const cleanTarget = target.split("#")[0].split("?")[0];
-      if (!cleanTarget) continue;
-
-      const resolved = path.resolve(path.dirname(mdAbsPath), cleanTarget);
-      if (!fs.existsSync(resolved)) {
-        fail(`${relFile}:${i + 1}: enlace relativo roto -> '${target}'`);
+  for (const [i, line] of lines.entries()) {
+    const match = line.match(definition);
+    if (!match) continue;
+    definitions.add(normalizeId(match[1]));
+    const target = match[2].match(/^(<[^>]*>|\S+)/)?.[1];
+    if (target) checkTarget(target, i + 1);
+    else fail(`${relFile}:${i + 1}: definición sin destino en la misma línea.`);
+  }
+  for (const [i, line] of lines.entries()) {
+    if (definition.test(line)) continue;
+    for (const match of line.matchAll(inline)) checkTarget(match[1], i + 1);
+    for (const match of line.matchAll(reference)) {
+      const id = normalizeId(match[2] || match[1]);
+      if (id && !/[<>\[\]]/.test(id) && !definitions.has(id)) {
+        fail(`${relFile}:${i + 1}: referencia no definida: [${id}].`);
       }
     }
   }
@@ -253,6 +251,7 @@ if (!fs.existsSync(SKILLS_DIR)) {
 
 // 3. Verificar documentos obligatorios
 const requiredDocs = [
+  "README.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "BOOTSTRAP-AGENT.md",
   "docs/prd/problem-statement.md",
   "docs/prd/prd.md",
   "docs/architecture/modular-monolith.md",
@@ -265,17 +264,15 @@ const requiredDocs = [
 ];
 
 for (const doc of requiredDocs) {
-  if (!fs.existsSync(path.join(ROOT, doc))) {
+  if (!fs.statSync(path.join(ROOT, doc), { throwIfNoEntry: false })?.isFile()) {
     fail(`Documento obligatorio faltante: ${doc}`);
   }
 }
 
 // 4. Validar enlaces relativos en raíz, docs/, .agents/skills/ y (si existe) template-meta/
-const markdownFiles = [];
-for (const rootMd of ["README.md", "AGENTS.md", "GEMINI.md", "CLAUDE.md", "BOOTSTRAP-AGENT.md"]) {
-  const p = path.join(ROOT, rootMd);
-  if (fs.existsSync(p)) markdownFiles.push(p);
-}
+const markdownFiles = fs.readdirSync(ROOT, { withFileTypes: true })
+  .filter(entry => entry.isFile() && entry.name.endsWith(".md"))
+  .map(entry => path.join(ROOT, entry.name));
 collectMarkdownFiles(path.join(ROOT, "docs"), markdownFiles);
 collectMarkdownFiles(SKILLS_DIR, markdownFiles);
 if (fs.existsSync(path.join(ROOT, "template-meta"))) {

@@ -22,10 +22,12 @@ Al configurar CI/CD, preparar un Pull Request, correr el pipeline completo de ve
 
 ## Política de Pull Requests y autoridad
 1. Usa la plantilla en [`assets/pull-request-template.md`](./assets/pull-request-template.md).
-2. Todo PR debe adjuntar la evidencia real `FULL_PASS` de `bash scripts/verify.sh` junto con su `base_sha` y `CANDIDATE_FINGERPRINT`.
-3. Si el diff tocó zonas *High-Risk* (incluidas compuertas de calidad), adjunta el JSON de veredicto de [`high-risk-4r-review`](../high-risk-4r-review/SKILL.md) (y el recheck independiente si hubo corrección) sobre ese mismo `CANDIDATE_FINGERPRINT`.
+2. Todo PR debe adjuntar la evidencia real `FULL_PASS` de `bash scripts/verify.sh` junto con `REVIEW_BASE_SHA` (inicio fijo de la unidad), `CANDIDATE_HEAD_SHA` (HEAD actual) y `CANDIDATE_FINGERPRINT` (ese HEAD, diffs staged/unstaged y nuevos no ignorados). Revisa `git diff "$REVIEW_BASE_SHA"` incluidos los commits previos, ambos diffs locales por separado y `git ls-files --others --exclude-standard`.
+3. Si el diff tocó zonas *High-Risk* (incluidas compuertas de calidad), adjunta el JSON de veredicto de [`high-risk-4r-review`](../high-risk-4r-review/SKILL.md) (y el recheck independiente si hubo corrección) sobre esa misma terna.
 4. Si se proponen nuevas dependencias en `package.json`, listar versiones exactas y justificación antes de instalar.
 5. **Entrega siempre humana:** `FULL_PASS` no equivale automáticamente a `Ready`, y `Ready` jamás autoriza commit, push, apertura de PR, merge ni deploy sin aprobación explícita.
+
+Conserva `FAST_PASS`, `FULL_PASS` y el JSON 4R fuera del candidato: terminal, descripción del PR, artefacto CI o `.odd-evidence/` local ignorada. Usa `docs/tasks/<id>.md` solo para especificación literal, unidades, decisiones humanas, estado y reanudación; editarlo invalida la evidencia.
 
 ## Variables de entorno requeridas (solo nombres, nunca valores)
 - `DATABASE_URL`: conexión con rol restringido (`app_user`, sin `BYPASSRLS`).

@@ -3,7 +3,7 @@ REGLA CRÍTICA: Nunca elimines `template-meta/` si estás trabajando en el repos
 
 # Protocolo de Inicialización para el Agente (Modo Solo Lectura Inicial)
 
-Este repositorio es una **plantilla reutilizable (ODD Agentic V3)** que combina:
+Este repositorio es una **plantilla reutilizable (ODD Agentic V3.1)** que combina:
 1. **Sistema nervioso ODD (Organic Driven Development):** flujo *inline* por defecto, divulgación progresiva vía [`AGENTS.md`](./AGENTS.md) + `.agents/skills/`, verificación determinista con huella de candidato (`scripts/verify.sh`), revisión 4R en zonas de alto riesgo y memoria versionada en `docs/codebase/`.
 2. **Extensión multi-tenant (`src/shared/tenant-context/` + `.agents/skills/postgres-multitenant/`):** opcional, activada únicamente si el proyecto aísla datos de múltiples empresas o clientes con `tenant_id` y RLS.
 3. **Núcleo de sistemas de agentes en producción (`.agents/skills/agent-system-core/`):** opcional, activado solo si el producto incluye agentes de IA cara al usuario dentro de `src/agents/`.
@@ -49,7 +49,7 @@ Solo cuando el usuario responda y autorice:
 ```bash
 git init
 git add .
-git commit -m "chore: línea base inicial con arnés ODD V3"
+git commit -m "chore: línea base inicial con arnés ODD V3.1"
 ```
 
-**Propósito del Commit 0:** Establece una línea base estable (`HEAD`) a partir de la cual `base_sha`, `CANDIDATE_FINGERPRINT`, los diffs por unidad, el *Resume Test* y el patrón *Ratchet* operan de forma determinista y auditable. Sin una línea base válida en Git, `scripts/verify.sh` rechazará emitir `FAST_PASS` o `FULL_PASS`.
+**Propósito del Commit 0:** Establece una línea base estable (`HEAD`) a partir de la cual `REVIEW_BASE_SHA` (inicio de cada unidad), `CANDIDATE_HEAD_SHA` (HEAD actual), `CANDIDATE_FINGERPRINT`, los diffs por unidad, el *Resume Test* y el patrón *Ratchet* operan de forma determinista y auditable. Sin una línea base válida en Git, `scripts/verify.sh` rechazará emitir `FAST_PASS` o `FULL_PASS`.

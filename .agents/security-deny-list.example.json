@@ -1,8 +1,8 @@
 {
   "_comment_agent": "AGENTE / HUMANO: Copia estas reglas a la configuración nativa de permisos de tu cliente de agente (.claude/settings.json, opencode.json, configuración de Codex/Antigravity, etc.) para convertir reglas declarativas en controles preventivos.",
   "deny_read_paths": [
-    ".env",
-    ".env.*",
+    "**/.env",
+    "**/.env.*",
     "!**/.env.example",
     "**/*.pem",
     "**/*.key",
@@ -11,7 +11,7 @@
     "~/.ssh/**",
     "~/.aws/**",
     "~/.kube/**",
-    "secrets/**"
+    "**/secrets/**"
   ],
   "require_human_approval_to_write": [
     "scripts/verify.sh",

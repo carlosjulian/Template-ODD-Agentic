@@ -17,11 +17,8 @@ Copia y completa esta estructura directamente dentro del archivo de tarea:
 ```markdown
 # Tarea: <id-corto> — <título>
 
-## 1. Metadatos y punto de reanudación
-- **ID:** `<id-corto>`
-- **Base SHA (`base_sha`):** `<sha-de-inicio>`
-- **Estado actual:** `Working | Checking | Ready | Needs your decision`
-- **Último harness usado:** `Codex | Claude | Antigravity`
+## 1. Estado y punto de reanudación
+- **Estado actual:** `Working | Checking | Needs your decision`
 - **Punto exacto de reanudación:** `<próximo paso concreto y unidad T* activa>`
 
 ## 2. Especificación literal (Verbatim — NUNCA parafrasear)
@@ -32,17 +29,19 @@ Copia y completa esta estructura directamente dentro del archivo de tarea:
 ## 3. Unidades de trabajo (`T1..Tn`)
 | ID | Requisitos (`S*`) | Superficies de edición autorizadas (`allowedEditSurfaces`) | Riesgo | Estado |
 | :--- | :--- | :--- | :--- | :--- |
-| T1 | S1 | `src/modules/<m>/`, `tests/` | Normal / High-Risk | `pending | in_progress | verified | blocked` |
-| T2 | S2 | `src/modules/<m2>/`, `tests/` | Normal / High-Risk | `pending | in_progress | verified | blocked` |
+| T1 | S1 | `src/modules/<m>/`, `tests/` | Normal / High-Risk | `pending | in_progress | implemented | blocked` |
+| T2 | S2 | `src/modules/<m2>/`, `tests/` | Normal / High-Risk | `pending | in_progress | implemented | blocked` |
 
 ## 4. Decisiones humanas registradas (`D1..Dn`)
 - **D1 (YYYY-MM-DD):** <pregunta planteada> → **Decisión:** <respuesta literal del usuario y alcance autorizado>.
-
-## 5. Evidencia por candidato (se invalida si cambia el código)
-- **Unidad(es) cubiertas:** `T1`
-- **Base SHA:** `<sha>`
-- **Candidate Fingerprint:** `sha256:<huella-exacta-de-verify.sh>`
-- **Resultado `scripts/verify.sh`:** `FAST_PASS | FULL_PASS | FAIL` (fecha y salida resumida)
-- **Revisión 4R (si aplica):** `N/A | pass | fail | uncertain` (ronda `1 | 2`, mismo `candidate_fingerprint`, verificador independiente)
-- **Nota de autoridad:** `FULL_PASS` no equivale automáticamente a `Ready`, y `Ready` no autoriza commit, push, PR ni deploy.
 ```
+
+## Evidencia separada: no copiar dentro de la tarea
+
+No ignores `docs/tasks/`. Antes de verificar, termina de editar la especificación, unidades, decisiones, estado y reanudación. Incluso cambiar el estado después invalida la huella: comunica el resultado definitivo fuera del archivo.
+
+- `REVIEW_BASE_SHA`: commit fijo de inicio de la unidad. Revisa `git diff "$REVIEW_BASE_SHA"`, los cambios staged y unstaged por separado y `git ls-files --others --exclude-standard` para los nuevos no ignorados.
+- `CANDIDATE_HEAD_SHA`: HEAD actual (`git rev-parse --verify HEAD`).
+- `CANDIDATE_FINGERPRINT`: huella de ese HEAD, ambos diffs locales y los nuevos no ignorados.
+
+Asocia esos tres valores y las unidades a la salida real (`FAST_PASS` o `FULL_PASS`) y al JSON 4R cuando aplique. Conserva la evidencia en terminal, descripción de PR, artefacto CI o `.odd-evidence/` local ignorada. No la escribas en ningún archivo del candidato. `FULL_PASS` no equivale automáticamente a `Ready`, ni autoriza entrega.

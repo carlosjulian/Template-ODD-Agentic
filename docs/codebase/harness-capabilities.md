@@ -31,5 +31,5 @@ Mientras una celda diga `Por verificar`, aplica degradación controlada sin asum
 
 ## 3. Revisión cruzada entre harnesses
 Cuando el entorno corporativo habilite más de un IDE (por ejemplo, Codex + Claude + Antigravity), puedes separar implementación y revisión sin subagentes automáticos:
-1. Implementa la unidad en el IDE A y corre `bash scripts/verify.sh` hasta obtener `FULL_PASS` con `base_sha` y `CANDIDATE_FINGERPRINT`.
-2. Abre el IDE B en contexto limpio cargando `.agents/skills/high-risk-4r-review/SKILL.md` y entrégale ese `base_sha`, el `CANDIDATE_FINGERPRINT` y la referencia a `docs/tasks/<id>.md` (si existe).
+1. Fija `REVIEW_BASE_SHA` antes de la unidad en el IDE A. Implementa y ejecuta `bash scripts/verify.sh`; conserva la salida `FULL_PASS` con `CANDIDATE_HEAD_SHA` y `CANDIDATE_FINGERPRINT` fuera del candidato.
+2. Abre el IDE B en contexto limpio cargando `.agents/skills/high-risk-4r-review/SKILL.md` y entrégale la terna de identificadores y la referencia a `docs/tasks/<id>.md` (si existe). Comprueba la identidad al inicio y al final con `bash scripts/verify.sh --fingerprint-only` en la misma copia.

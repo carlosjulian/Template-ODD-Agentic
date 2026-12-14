@@ -18,7 +18,11 @@ test-results/
 *.pem
 *.key
 *.p12
+*.pfx
 secrets/
+
+# Evidencia local; docs/tasks/ sí pertenece al candidato
+/.odd-evidence/
 
 # Logs y SO
 *.log

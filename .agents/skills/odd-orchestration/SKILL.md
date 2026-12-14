@@ -35,8 +35,9 @@ Usa este bloque estructurado al lanzar un subagente o abrir una sesión independ
 ## Delegation Contract
 Role: Explorer | Worker | Verifier
 Task: <T-id>
-Base SHA: <base_sha>
-Candidate Fingerprint: <sha256:... (obligatorio para Verifier)>
+REVIEW_BASE_SHA: <commit fijo de inicio de la unidad>
+CANDIDATE_HEAD_SHA: <HEAD actual>
+CANDIDATE_FINGERPRINT: <sha256:... (obligatorio para Verifier)>
 Specification: <ruta exacta a docs/tasks/<id>.md o docs/prd/prd.md>
 Requirements: <S1, S2>
 
@@ -58,15 +59,17 @@ Restrictions:
 - No git commit, push, PR, or deploy.
 ```
 
+Para el Verifier, exporta el `REVIEW_BASE_SHA` recibido, ejecuta `bash scripts/verify.sh --fingerprint-only` **al inicio y al final** y exige salida 0 y coincidencia exacta de la terna recibida. La huella cubre `CANDIDATE_HEAD_SHA` más diffs staged/unstaged y nuevos no ignorados; no sustituye las pruebas. Si hay discrepancia o falta un valor, no apruebes. Revisa `git diff "$REVIEW_BASE_SHA"` (incluye commits previos de la unidad), `git diff --cached`, `git diff` y `git ls-files --others --exclude-standard`.
+
 ## 5. Contrato mínimo de retorno (salida)
 
 Todo rol delegado debe responder con hechos verificables (nunca prosa vaga):
 
 - **Explorer:** mapa corto `ruta:línea`, dependencias relevantes, hechos confirmados e incertidumbres abiertas.
 - **Worker:** IDs `S*` implementados/pendientes, lista exacta de archivos modificados (dentro de `allowedEditSurfaces`), salida real de verificación (`FAST_PASS` / `FULL_PASS` + `CANDIDATE_FINGERPRINT`), bloqueos/incertidumbres y siguiente paso recomendado.
-- **Verifier:** criterios evaluados uno a uno, `base_sha`, `candidate_fingerprint`, hallazgos bloqueantes vs. no bloqueantes con `ruta:línea` y veredicto (usar el JSON de [`high-risk-4r-review`](../high-risk-4r-review/SKILL.md) en zonas de alto riesgo).
+- **Verifier:** criterios evaluados uno a uno, `review_base_sha`, `candidate_head_sha`, `candidate_fingerprint`, hallazgos bloqueantes vs. no bloqueantes con `ruta:línea` y veredicto (usar el JSON de [`high-risk-4r-review`](../high-risk-4r-review/SKILL.md) en zonas de alto riesgo).
 
 ## 6. Degradación controlada (sin subagentes nativos)
 Si el harness corporativo no soporta subagentes o paralelismo (ver [`docs/codebase/harness-capabilities.md`](../../../docs/codebase/harness-capabilities.md)):
 - Ejecuta las unidades secuencialmente respetando sus `allowedEditSurfaces`.
-- Para `Verifier` o revisión 4R, solicita al usuario abrir una sesión nueva (en el mismo IDE o en otro) pegando el `Delegation Contract` exacto y el `CANDIDATE_FINGERPRINT` vigente.
+- Para `Verifier` o revisión 4R, solicita al usuario abrir una sesión nueva (en el mismo IDE o en otro) pegando el `Delegation Contract` exacto y la terna vigente.

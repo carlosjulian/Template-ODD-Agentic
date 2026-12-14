@@ -1,6 +1,6 @@
 ---
 name: high-risk-4r-review
-description: Revisión independiente en contexto limpio para zonas de alto riesgo con lentes 4R, vinculada a base_sha y candidate_fingerprint, con recheck obligatorio tras corrección.
+description: Revisión 4R independiente de alto riesgo sobre el alcance completo y la identidad exacta, con recheck tras corrección.
 ---
 
 <!-- AGENTE: Skill portable que combina la revisión 4R de ODD con el protocolo de revisor independiente.
@@ -20,13 +20,15 @@ Activa esta revisión **únicamente** cuando los cambios de la unidad o funciona
 - Cambios sin prueba automatizada capaz de detectar una regresión.
 
 ## Alcance e identidad del candidato
-1. **Alcance completo de la unidad/funcionalidad:** Revisa todos los cambios respecto a `base_sha` (commits de la unidad + cambios *staged*, *unstaged* y archivos nuevos no ignorados), **no solamente el último commit**.
-2. **Vinculación estricta:** Toda aprobación 4R queda ligada a un par exacto (`base_sha` + `candidate_fingerprint` emitido por `scripts/verify.sh`). Cualquier cambio posterior en el código invalida la aprobación previa.
+1. Recibe `REVIEW_BASE_SHA` (commit fijo de inicio), `CANDIDATE_HEAD_SHA` (HEAD actual) y `CANDIDATE_FINGERPRINT` (HEAD, diffs staged/unstaged y archivos nuevos no ignorados). No infieras la base del último commit.
+2. **Al inicio y al final**, también en el recheck, ejecuta `bash scripts/verify.sh --fingerprint-only` con `REVIEW_BASE_SHA` exportado. Exige salida 0 y coincidencia exacta de los tres valores con los recibidos. Si falta un valor, falla el cálculo o hay discrepancia, detén la revisión sin aprobar y solicita evidencia vigente. Este modo no certifica controles.
+3. Entre ambas lecturas revisa `git diff "$REVIEW_BASE_SHA"` (incluye los commits de la unidad), `git diff --cached`, `git diff` y el contenido permitido de los archivos de `git ls-files --others --exclude-standard`. No confundas el diff agregado con la lista de archivos nuevos. Verifica todo el alcance, no solo HEAD.
+4. Vincula el JSON y la salida completa a la misma terna en terminal, PR, CI o `.odd-evidence/` ignorada. Si cambia la base o el candidato, la revisión ya no aplica.
 
 ## Rol y reglas del revisor independiente
 1. **Independencia total:** No creaste este código y **prohibido defender** las decisiones del agente autor.
 2. **Solo lectura:** No repares el código silenciosamente durante la revisión.
-3. **Evidencia real:** Verifica el diff completo contra `base_sha`, los requisitos literales (por referencia, sin parafrasear) y la salida real `FULL_PASS` de `scripts/verify.sh`. Nunca apruebes por prosa.
+3. **Evidencia real:** Verifica el diff completo contra `REVIEW_BASE_SHA`, los requisitos literales (por referencia, sin parafrasear) y la salida real `FULL_PASS` de `scripts/verify.sh`. Nunca apruebes por prosa.
 4. **Lentes proporcionales (4R):** Aplica las lentes relevantes al diff y justifica cuáles aplicaste:
    - **Risk (Riesgo):** Fugas cross-tenant, bypass de permisos, inyección SQL, datos irreversibles, exposición de secretos, debilitamiento de compuertas o regresiones silenciosas.
    - **Resilience (Resiliencia):** Timeouts, reintentos, idempotencia, fallos parciales de red/BD, rollback limpio, valores borde.
@@ -44,7 +46,8 @@ Activa esta revisión **únicamente** cuando los cambios de la unidad o funciona
 {
   "verdict": "pass | fail | uncertain",
   "review_round": 1,
-  "base_sha": "<sha-base-de-la-unidad>",
+  "review_base_sha": "<sha-base-de-la-unidad>",
+  "candidate_head_sha": "<sha-del-head-actual>",
   "candidate_fingerprint": "sha256:<huella-exacta-de-verify.sh>",
   "scope_expanded_or_new_risk": false,
   "lenses_applied": ["Risk", "Resilience", "Readability", "Reliability"],
@@ -65,7 +68,8 @@ Activa esta revisión **únicamente** cuando los cambios de la unidad o funciona
     }
   ],
   "evidence_checked": [
-    "git diff <base_sha>",
+    "bash scripts/verify.sh --fingerprint-only (inicio y final)",
+    "git diff <REVIEW_BASE_SHA>, índice, árbol de trabajo y nuevos no ignorados",
     "bash scripts/verify.sh -> FULL_PASS (sha256:...)"
   ],
   "recommended_next_step": "accept | revise | recheck_required | human_review"

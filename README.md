@@ -23,9 +23,16 @@ Este proyecto está estructurado como un **Monolito Modular con Arquitectura Hex
 ## `FAST_PASS` y `FULL_PASS` frente a `Ready`
 
 - **`FAST_PASS` (`bash scripts/verify.sh --fast`):** Validación rápida para iteración local. No equivale a `FULL_PASS` ni a `Ready`.
-- **`FULL_PASS` (`bash scripts/verify.sh`):** Certifica las verificaciones completas asociadas a un `base_sha` y `CANDIDATE_FINGERPRINT` exactos. **No equivale automáticamente a `Ready`.**
+- **`FULL_PASS` (`bash scripts/verify.sh`):** Certifica las verificaciones completas asociadas a `CANDIDATE_HEAD_SHA` y `CANDIDATE_FINGERPRINT` exactos. **No equivale automáticamente a `Ready`.**
 - **`Ready`:** Requiere cumplimiento de los requerimientos aplicables, `FULL_PASS` vigente sobre el candidato actual, revisión 4R independiente sobre ese mismo candidato cuando corresponda por riesgo, y **nunca autoriza automáticamente commit, push, PR, release ni despliegue**.
 - **Límite explícito de `CANDIDATE_FINGERPRINT`:** Compara el candidato al inicio y al final de `scripts/verify.sh` (incluyendo `HEAD`, cambios *staged*/*unstaged*, eliminaciones, binarios y archivos nuevos no ignorados). No es un sandbox y no garantiza detectar una modificación transitoria que ocurra y se revierta completamente a mitad de ejecución.
+
+### Revisar sin invalidar la evidencia
+
+- `REVIEW_BASE_SHA` es el commit de inicio de la unidad. Fíjalo antes del trabajo, no lo recalcules a partir del último commit. Revisa `git diff "$REVIEW_BASE_SHA"` (commits y cambios locales), `git diff --cached`, `git diff` y los nuevos no ignorados de `git ls-files --others --exclude-standard`. Un diff agregado puede ocultar cambios compensados.
+- `CANDIDATE_HEAD_SHA` es el HEAD actual (`git rev-parse --verify HEAD`); `CANDIDATE_FINGERPRINT` identifica ese HEAD más ambos diffs locales y los nuevos no ignorados. La base de revisión no entra en la huella. Si se proporciona `REVIEW_BASE_SHA` en el entorno, el script valida y muestra el SHA completo del commit; no lo infiere.
+- Comprueba HEAD y huella al abrir y cerrar la revisión con `bash scripts/verify.sh --fingerprint-only`. No ejecuta pruebas ni emite aprobaciones. El índice con `assume-unchanged` o `skip-worktree` y las rutas sensibles en HEAD, índice o nuevos no ignorados bloquean el cálculo.
+- Conserva `FAST_PASS`, `FULL_PASS` y el JSON 4R con sus tres identificadores en terminal, descripción de PR, artefactos de CI o `.odd-evidence/` local ignorada. En `docs/tasks/<id>.md` solo van especificación literal, unidades, decisiones humanas, estado y reanudación. Actualízalos **antes** de verificar: toda edición posterior, incluso de estado, requiere evidencia nueva.
 
 ## Arranque rápido (si inicializas una aplicación derivada)
 
@@ -33,7 +40,7 @@ Este proyecto está estructurado como un **Monolito Modular con Arquitectura Hex
    > *"Lee `BOOTSTRAP-AGENT.md` en modo solo lectura y ayúdame a inicializar este proyecto."*
 2. Configura la lista de bloqueo nativa de tu IDE tomando como base [`.agents/security-deny-list.example.json`](./.agents/security-deny-list.example.json).
 3. Completa la definición inicial en [`docs/prd/problem-statement.md`](./docs/prd/problem-statement.md), [`docs/prd/prd.md`](./docs/prd/prd.md), [`docs/architecture/modular-monolith.md`](./docs/architecture/modular-monolith.md) y [`docs/adr/001-stack-datos-y-migraciones.md`](./docs/adr/001-stack-datos-y-migraciones.md).
-4. Establece el **Commit 0** (`chore: línea base inicial con arnés ODD V3`) para fijar una línea base estable (`HEAD`) antes de desarrollar el primer módulo.
+4. Establece el **Commit 0** (`chore: línea base inicial con arnés ODD V3.1`) para fijar una línea base estable (`HEAD`) antes de desarrollar el primer módulo.
 
 ## Comandos principales
 
@@ -61,7 +68,7 @@ node scripts/check-docs-integrity.mjs
 | [`docs/adr/`](./docs/adr/000-template.md) | Decisiones técnicas duraderas (el *por qué*) |
 | [`docs/codebase/`](./docs/codebase/repository-map.md) | Modelo mental, mapa, `learnings.md` con procedencia y `harness-capabilities.md` |
 | [`docs/tasks/README.md`](./docs/tasks/README.md) | Carpeta vacía por defecto; solo cuando falla el *Resume Test* |
-| `.agents/skills/` | Skills portables y locales con frontmatter YAML estándar |
+| `.agents/skills/` | Skills portables y locales con frontmatter YAML restringido |
 | `scripts/verify.sh` | Puerta determinista (`FAST_PASS` / `FULL_PASS` + `CANDIDATE_FINGERPRINT`) |
 | `src/modules/` | Dominios de negocio aislados con arquitectura hexagonal |
 | `src/shared/` | Base de datos, utilidades transversales *(y `tenant-context/` opcional si atiende múltiples empresas/clientes)* |
