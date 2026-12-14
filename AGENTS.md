@@ -13,8 +13,8 @@ Lee cada `SKILL.md` aplicable **antes** de escribir código. Toda skill presente
 | :--- | :--- | :--- |
 | `odd-orchestration` | Delegación (`Explorer`/`Worker`/`Verifier`), superficies de edición o handoffs entre IDEs | `.agents/skills/odd-orchestration/SKILL.md` |
 | `modular-hexagonal` | Módulos, dominio, puertos, adaptadores, SQL o importaciones | `.agents/skills/modular-hexagonal/SKILL.md` |
-| `postgres-multitenant` | Esquemas SQL, migraciones, índices, `tenant_id` o políticas RLS | `.agents/skills/postgres-multitenant/SKILL.md` |
-| `testing-postgres` | Repositorios, transacciones, Testcontainers o aislamiento cross-tenant | `.agents/skills/testing-postgres/SKILL.md` |
+| `postgres-multitenant` | *(Opcional — si el sistema atiende múltiples empresas/clientes)* Esquemas SQL, migraciones, índices, `tenant_id` o políticas RLS | `.agents/skills/postgres-multitenant/SKILL.md` |
+| `testing-postgres` | Repositorios, transacciones, Testcontainers *(y aislamiento cross-tenant si es multi-tenant)* | `.agents/skills/testing-postgres/SKILL.md` |
 | `work-unit-commits` | Commits atómicos o división de cambios en PRs pequeños/encadenados | `.agents/skills/work-unit-commits/SKILL.md` |
 | `high-risk-4r-review` | Solo cambios de alto riesgo (lista abajo); ejecutar en contexto limpio | `.agents/skills/high-risk-4r-review/SKILL.md` |
 | `agent-system-core` | *(Opcional)* Agentes de IA en producción (`src/agents/`): grafos, tools, memoria, evals | `.agents/skills/agent-system-core/SKILL.md` |
@@ -31,7 +31,7 @@ Lee cada `SKILL.md` aplicable **antes** de escribir código. Toda skill presente
 - **Test-first por defecto:** 1 test RED por cada regla nueva + 1 test de regresión por conducta tocada. Prioriza PostgreSQL real sobre mocks en persistencia.
 - **Anti-trampa en compuertas (prohibido sin autorización explícita):** No modifiques `scripts/verify.sh`, scripts de calidad en `package.json`, `.dependency-cruiser.cjs`, `knip.json`, configuraciones de runners (Vitest/Playwright/ESLint/TS), umbrales de cobertura, exclusiones ni workflows de CI; ni añadas `.skip` o debilites tests existentes. Todo cambio en compuertas es **High-Risk**.
 - **Límite de bucle:** Si `scripts/verify.sh` falla **2 veces seguidas** por la misma causa, detén el ciclo y escala a `Needs your decision` con el diagnóstico crudo.
-- **Zonas High-Risk (disparan `high-risk-4r-review` independiente):** migraciones SQL, esquema, RLS/`tenant_id`, auth/RBAC/sesiones, secretos, contratos públicos entre módulos, compuertas de calidad, concurrencia, efectos externos (pagos/webhooks/APIs/ERPs), `src/agents/tools/write/` o falta de cobertura. Máximo 1 ronda de corrección seguida de **recheck independiente** sobre el nuevo candidato.
+- **Zonas High-Risk (disparan `high-risk-4r-review` independiente):** migraciones SQL, esquema, auth/RBAC/sesiones, *(RLS/`tenant_id` si es multi-tenant)*, secretos, contratos públicos entre módulos, compuertas de calidad, concurrencia, efectos externos (pagos/webhooks/APIs/ERPs), `src/agents/tools/write/` o falta de cobertura. Máximo 1 ronda de corrección seguida de **recheck independiente** sobre el nuevo candidato.
 - **Seguridad y memoria:** Prohibido leer, imprimir o commitear `.env*`, `~/.ssh` o credenciales. Registra aprendizajes en [`docs/codebase/learnings.md`](./docs/codebase/learnings.md) con procedencia (`confirmado` vs. `hipótesis`). Patrón *Ratchet*: cero deuda nueva.
 
 ## 3. Estados (`FAST_PASS` / `FULL_PASS` ≠ `Ready`) y Decisiones

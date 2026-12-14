@@ -6,7 +6,7 @@ Se elimina ÚNICAMENTE al inicializar una aplicación derivada con autorización
 **Versión:** 1.0 (para V3) · **Audiencia:** Mantenedores de la plantilla (no es un protocolo operativo adicional para cada app).
 
 ## 1. Propósito y alcance
-- **Qué resuelve:** Proveer una capa ligera, portable y verificable dentro de cada repositorio para dirigir agentes de programación en proyectos modulares y multi-tenant (Next.js + Node + PostgreSQL), con extensión opcional para sistemas de agentes en producción (`src/agents/`).
+- **Qué resuelve:** Proveer una capa ligera, portable y verificable dentro de cada repositorio para dirigir agentes de programación en proyectos modulares sobre Next.js + Node + PostgreSQL, con extensiones opcionales para aislamiento multi-tenant (`src/shared/tenant-context/` + RLS, si el sistema atiende múltiples empresas/clientes) y sistemas de agentes en producción (`src/agents/`).
 - **Qué NO resuelve:** No sustituye el IDE corporativo ni construye un runtime propio de orquestación, CLI de agentes, motor de grafos, telemetría escrita por el LLM ni RDD completo.
 
 ## 2. Restricciones corporativas
@@ -27,7 +27,7 @@ Se elimina ÚNICAMENTE al inicializar una aplicación derivada con autorización
 ## 5. Autoridad humana y tres niveles de guardrails
 - **Declarativo:** Markdown y skills (orientan; jamás se presentan como garantías preventivas).
 - **Detectivo:** `scripts/verify.sh`, huella de candidato, linters, tests y diffs.
-- **Preventivo:** Permisos del IDE corporativo, CI protegido y roles PostgreSQL sin `BYPASSRLS`.
+- **Preventivo:** Permisos del IDE corporativo, CI protegido y roles PostgreSQL de mínimo privilegio *(sin `BYPASSRLS` cuando aplica RLS)*.
 - **Protección de compuertas:** Modificar `scripts/verify.sh`, scripts de calidad en `package.json`, configuraciones de runners, cobertura, exclusiones o CI es **High-Risk** y requiere autorización humana explícita.
 
 ## 6. Evidencia y calidad

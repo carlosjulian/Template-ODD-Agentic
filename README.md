@@ -6,7 +6,7 @@
 
 ## Arquitectura y principios
 
-Este proyecto está estructurado como un **Monolito Modular con Arquitectura Hexagonal** y aislamiento **Multi-Tenant** en PostgreSQL (`Row-Level Security` + contexto implícito por petición), operado bajo el flujo ligero y verificable **ODD (Organic Driven Development)**.
+Este proyecto está estructurado como un **Monolito Modular con Arquitectura Hexagonal** sobre PostgreSQL *(con aislamiento **Multi-Tenant** opcional mediante `Row-Level Security` + contexto implícito si atiende múltiples empresas/clientes)*, operado bajo el flujo ligero y verificable **ODD (Organic Driven Development)**.
 
 - **Stack base:** Next.js (App Router) · Node.js · TypeScript estricto · PostgreSQL · `[STACK_ORM_O_DRIVER]`
 - **Gobernanza de agentes:** [`AGENTS.md`](./AGENTS.md) (fuente canónica) + punteros delgados [`CLAUDE.md`](./CLAUDE.md) y [`GEMINI.md`](./GEMINI.md) + `.agents/skills/` (carga bajo demanda)
@@ -18,7 +18,7 @@ Este proyecto está estructurado como un **Monolito Modular con Arquitectura Hex
 | :--- | :--- | :--- |
 | **Declarativo** | `AGENTS.md` y `.agents/skills/*/SKILL.md` | Orienta al agente; **no** constituye garantía preventiva por sí solo. |
 | **Detectivo** | `scripts/verify.sh`, `CANDIDATE_FINGERPRINT`, `check-docs-integrity.mjs`, diffs y pruebas | Detecta incumplimientos, mutaciones persistentes y regresiones. |
-| **Preventivo** | Permisos/sandbox del IDE corporativo, CI protegido y roles PostgreSQL sin `BYPASSRLS` | Impide técnicamente operaciones prohibidas. |
+| **Preventivo** | Permisos/sandbox del IDE corporativo, CI protegido y roles PostgreSQL de mínimo privilegio *(sin `BYPASSRLS` cuando usa RLS)* | Impide técnicamente operaciones prohibidas. |
 
 ## `FAST_PASS` y `FULL_PASS` frente a `Ready`
 
@@ -57,14 +57,14 @@ node scripts/check-docs-integrity.mjs
 | :--- | :--- |
 | [`AGENTS.md`](./AGENTS.md) | Índice operativo ODD, tabla de triggers y guardrails |
 | [`docs/prd/`](./docs/prd/problem-statement.md) | Problem Statement y PRD de producto (fuente de negocio) |
-| [`docs/architecture/`](./docs/architecture/modular-monolith.md) | Monolito modular y aislamiento multi-tenant |
+| [`docs/architecture/`](./docs/architecture/modular-monolith.md) | Monolito modular *(y `multi-tenancy.md` opcional si atiende múltiples empresas/clientes)* |
 | [`docs/adr/`](./docs/adr/000-template.md) | Decisiones técnicas duraderas (el *por qué*) |
 | [`docs/codebase/`](./docs/codebase/repository-map.md) | Modelo mental, mapa, `learnings.md` con procedencia y `harness-capabilities.md` |
 | [`docs/tasks/README.md`](./docs/tasks/README.md) | Carpeta vacía por defecto; solo cuando falla el *Resume Test* |
 | `.agents/skills/` | Skills portables y locales con frontmatter YAML estándar |
 | `scripts/verify.sh` | Puerta determinista (`FAST_PASS` / `FULL_PASS` + `CANDIDATE_FINGERPRINT`) |
 | `src/modules/` | Dominios de negocio aislados con arquitectura hexagonal |
-| `src/shared/` | Contexto de tenant (`AsyncLocalStorage`), base de datos y utilidades transversales |
+| `src/shared/` | Base de datos, utilidades transversales *(y `tenant-context/` opcional si atiende múltiples empresas/clientes)* |
 | `src/agents/` | *(Opcional)* Sistemas de agentes de IA en producción |
-| `tests/` | Pruebas unitarias, integración, PostgreSQL real (cross-tenant) y E2E |
+| `tests/` | Pruebas unitarias, integración, PostgreSQL real *(y matriz cross-tenant opcional)* y E2E |
 | `template-meta/` | *(Solo repositorio maestro de la plantilla; se elimina al inicializar una app derivada)* |

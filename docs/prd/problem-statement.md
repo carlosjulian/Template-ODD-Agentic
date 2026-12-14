@@ -8,8 +8,8 @@ Distingue claramente los requisitos literales del usuario/negocio frente a supue
 <!-- [ESCRIBIR PROYECTO]: Describe qué duele hoy, quién lo sufre, cómo se resuelve actualmente (hojas de cálculo, procesos manuales, sistema legado) y qué costo tiene no resolverlo. -->
 [ESCRIBIR PROYECTO: Descripción del problema actual]
 
-## 2. Usuarios objetivo y tenants
-- **Tipo de tenant (unidad de aislamiento):** [ESCRIBIR: ej. Empresa cliente / Organización / Sucursal / Flotilla]
+## 2. Usuarios objetivo y modelo de aislamiento
+- **Alcance de aislamiento (`[ES_MULTITENANT]`):** [ESCRIBIR: ej. Single-tenant / Portal interno, o Multi-tenant por Empresa cliente / Organización / Sucursal]
 - **Roles principales:**
   1. [ROL_1]: [Responsabilidad principal]
   2. [ROL_2]: [Responsabilidad principal]
@@ -28,6 +28,6 @@ Distingue claramente los requisitos literales del usuario/negocio frente a supue
 - [EXCLUSION_2]
 
 ## 5. Restricciones críticas
-- **Aislamiento de datos:** Cero fugas entre tenants (forzado con RLS en PostgreSQL).
+- **Aislamiento y control de acceso:** [ESCRIBIR: ej. Permisos por rol/registro en servidor (o cero fugas entre tenants con RLS en PostgreSQL si atiende múltiples empresas/clientes)].
 - **Integraciones externas:** [ESCRIBIR: ej. SAP, ERP, webhooks GPS, pasarela de pago o "Ninguna en v1"].
 - **Cumplimiento / auditoría:** [ESCRIBIR: ej. bitácora inmutable de cambios críticos].

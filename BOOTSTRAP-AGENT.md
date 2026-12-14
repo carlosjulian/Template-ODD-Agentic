@@ -5,7 +5,8 @@ REGLA CRÍTICA: Nunca elimines `template-meta/` si estás trabajando en el repos
 
 Este repositorio es una **plantilla reutilizable (ODD Agentic V3)** que combina:
 1. **Sistema nervioso ODD (Organic Driven Development):** flujo *inline* por defecto, divulgación progresiva vía [`AGENTS.md`](./AGENTS.md) + `.agents/skills/`, verificación determinista con huella de candidato (`scripts/verify.sh`), revisión 4R en zonas de alto riesgo y memoria versionada en `docs/codebase/`.
-2. **Núcleo de sistemas de agentes en producción (`.agents/skills/agent-system-core/`):** opcional, activado solo si el producto incluye agentes de IA cara al usuario dentro de `src/agents/`.
+2. **Extensión multi-tenant (`src/shared/tenant-context/` + `.agents/skills/postgres-multitenant/`):** opcional, activada únicamente si el proyecto aísla datos de múltiples empresas o clientes con `tenant_id` y RLS.
+3. **Núcleo de sistemas de agentes en producción (`.agents/skills/agent-system-core/`):** opcional, activado solo si el producto incluye agentes de IA cara al usuario dentro de `src/agents/`.
 
 ## Paso 1: Auditoría e inventario de marcadores (SIN EDITAR ARCHIVOS)
 
@@ -15,10 +16,11 @@ Antes de modificar cualquier archivo, busca los marcadores pendientes y presenta
 | :--- | :--- | :--- |
 | `[NOMBRE DEL PROYECTO]` | Nombre oficial del sistema | `FleetOps Portal` |
 | `[PREFIJO_PROYECTO]` | Prefijo corto en minúsculas para skills locales | `fms`, `mdn`, `erp` |
-| `[ESCRIBIR PROYECTO]` | Descripción breve del propósito del proyecto | `Sistema multi-tenant de gestión de flotillas` |
+| `[ESCRIBIR PROYECTO]` | Descripción breve del propósito del proyecto | `Portal operativo de gestión de flotillas` |
 | `[GESTOR_PAQUETES]` | Gestor de paquetes del proyecto | `npm`, `pnpm`, `bun` |
 | `[STACK_ORM_O_DRIVER]` | Driver/ORM y herramienta de migraciones PostgreSQL | `Drizzle + pg`, `Prisma`, `pg + node-pg-migrate` |
 | `[MODULO_1]`, `[MODULO_2]`, ... | Lista inicial de módulos de dominio del monolito modular | `acceso`, `flota`, `conductores`, `mantenimiento` |
+| `[ES_MULTITENANT]` | ¿El proyecto aislará datos de múltiples empresas/clientes con `tenant_id` y RLS? | `Sí` / `No` |
 | `[INCLUYE_AGENTES_IA]` | ¿El producto final tendrá agentes de IA en `src/agents/`? | `Sí` / `No` |
 
 ## Paso 2: Confirmación y configuración inicial (tras aprobación explícita del usuario)
@@ -26,11 +28,19 @@ Antes de modificar cualquier archivo, busca los marcadores pendientes y presenta
 Solo cuando el usuario responda y autorice:
 1. Reemplaza todos los marcadores `[...]` en `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `README.md`, `docs/` y `.agents/skills/`.
 2. Renombra `.agents/skills/project-delivery/` a `.agents/skills/[PREFIJO_PROYECTO]-delivery/`, actualiza **también el atributo `name:` de su frontmatter YAML** a `[PREFIJO_PROYECTO]-delivery`, y actualiza su ruta en `AGENTS.md` y enlaces internos.
-3. **Regla de cero skills huérfanas:** Toda skill que permanezca en `.agents/skills/` debe quedar registrada en `AGENTS.md`, aunque sea opcional. Si `[INCLUYE_AGENTES_IA]` es **No**, elimina `src/agents/`; respecto a `.agents/skills/agent-system-core/`, o bien consérvala registrada en `AGENTS.md`, o elimínala junto con su fila si el usuario lo autoriza.
-4. **Limpieza de `template-meta/` (solo en aplicaciones derivadas):** Si estás inicializando una aplicación derivada (NO el repositorio maestro de la plantilla) y el usuario lo autoriza, elimina la carpeta `template-meta/`. Nunca elimines `template-meta/` del repositorio maestro.
-5. Completa `docs/prd/problem-statement.md`, `docs/prd/prd.md`, `docs/architecture/modular-monolith.md`, `docs/adr/001-stack-datos-y-migraciones.md`, `docs/codebase/repository-map.md` y registra las capacidades observadas en `docs/codebase/harness-capabilities.md`.
-6. Ajusta `PKG_MGR` en `scripts/verify.sh` al `[GESTOR_PAQUETES]` elegido y asegúrate de definir los scripts obligatorios en `package.json` (`typecheck`, `lint`, `arch:boundaries`, `arch:deadcode`, `test:unit`, `test:integration`, `test:postgres`, `build`, `test:e2e`).
-7. Ejecuta `node scripts/check-docs-integrity.mjs` para verificar frontmatter, ausencia de skills huérfanas, documentos obligatorios y enlaces relativos válidos.
+3. **Bifurcación según `[ES_MULTITENANT]`:**
+   - **Si `[ES_MULTITENANT]` es `Sí`:** conserva `src/shared/tenant-context/`, `docs/architecture/multi-tenancy.md`, `.agents/skills/postgres-multitenant/` y los 7 escenarios cross-tenant en `tests/postgres/` y `.agents/skills/testing-postgres/SKILL.md`.
+   - **Si `[ES_MULTITENANT]` es `No` (single-tenant / portal interno):**
+     1. Elimina `src/shared/tenant-context/` y `docs/architecture/multi-tenancy.md`.
+     2. Retira `docs/architecture/multi-tenancy.md` de `requiredDocs` en `scripts/check-docs-integrity.mjs`.
+     3. Elimina `.agents/skills/postgres-multitenant/` junto con su fila en `AGENTS.md` (manteniendo cero skills huérfanas y cero enlaces rotos).
+     4. Simplifica `src/shared/db/README.md`, `docs/adr/001-stack-datos-y-migraciones.md`, `docs/codebase/mental-model.md`, `docs/codebase/repository-map.md`, `docs/codebase/learnings.md`, `src/modules/_template-module/README.md`, `.agents/skills/testing-postgres/SKILL.md` y `tests/postgres/README.md` a transacciones estándar de PostgreSQL y reglas reales de autorización (sin `tenant_id`, sin `set_config('app.current_tenant_id', ...)` ni matriz cross-tenant).
+     5. Limpia las menciones residuales a multi-tenant/RLS en `README.md`, `docs/prd/problem-statement.md`, `docs/prd/prd.md`, `docs/architecture/modular-monolith.md`, `AGENTS.md`, `.agents/skills/modular-hexagonal/SKILL.md`, `.agents/skills/high-risk-4r-review/SKILL.md`, `.agents/skills/[PREFIJO_PROYECTO]-delivery/SKILL.md` y `.agents/skills/[PREFIJO_PROYECTO]-delivery/assets/pull-request-template.md` (y en `.agents/skills/agent-system-core/` si `[INCLUYE_AGENTES_IA]` es `Sí`).
+4. **Regla de cero skills huérfanas y `[INCLUYE_AGENTES_IA]`:** Toda skill que permanezca en `.agents/skills/` debe quedar registrada en `AGENTS.md`, aunque sea opcional. Si `[INCLUYE_AGENTES_IA]` es **No**, elimina `src/agents/`; respecto a `.agents/skills/agent-system-core/`, o bien consérvala registrada en `AGENTS.md`, o elimínala junto con su fila si el usuario lo autoriza.
+5. **Limpieza de `template-meta/` (solo en aplicaciones derivadas):** Si estás inicializando una aplicación derivada (NO el repositorio maestro de la plantilla) y el usuario lo autoriza, elimina la carpeta `template-meta/`. Nunca elimines `template-meta/` del repositorio maestro.
+6. Completa `docs/prd/problem-statement.md`, `docs/prd/prd.md`, `docs/architecture/modular-monolith.md`, `docs/adr/001-stack-datos-y-migraciones.md`, `docs/codebase/repository-map.md` y registra las capacidades observadas en `docs/codebase/harness-capabilities.md`.
+7. Ajusta `PKG_MGR` en `scripts/verify.sh` al `[GESTOR_PAQUETES]` elegido y asegúrate de definir los scripts obligatorios en `package.json` (`typecheck`, `lint`, `arch:boundaries`, `arch:deadcode`, `test:unit`, `test:integration`, `test:postgres`, `build`, `test:e2e`).
+8. Ejecuta `node scripts/check-docs-integrity.mjs` para verificar frontmatter, ausencia de skills huérfanas, documentos obligatorios y enlaces relativos válidos.
 
 ## Paso 3: Línea base estable (Commit 0)
 

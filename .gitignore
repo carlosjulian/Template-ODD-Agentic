@@ -25,3 +25,6 @@ secrets/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Artefactos locales de herramientas de agentes
+.atl/
