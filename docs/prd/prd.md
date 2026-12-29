@@ -27,3 +27,11 @@ REGLA DE ORO (Spec por Referencia): Si el usuario entrega requisitos literales, 
 ## 4. Casos de borde y fallos esperados
 - [CASO_BORDE_1: ej. doble envío simultáneo / concurrencia]
 - [CASO_BORDE_2: ej. tenant suspendido o sin permisos]
+
+## 5. Matriz de autorización
+
+| Actor | Acción | Recurso | Condición | Decisión |
+| :--- | :--- | :--- | :--- | :--- |
+| [ACTOR] | [ACCIÓN] | [RECURSO] | [CONDICIÓN] | Permitir / Denegar |
+
+Deniega por defecto. Verifica los permisos en el servidor en cada punto de entrada; el módulo dueño del recurso aplica las restricciones de negocio. Para cada regla exige una prueba positiva y otra negativa (por ejemplo, un supervisor puede aprobar facturas ajenas, pero no las propias).

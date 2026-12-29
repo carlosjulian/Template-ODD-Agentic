@@ -14,7 +14,7 @@ Al inicializar una app derivada:
 ## Cuándo se activa
 Al configurar CI/CD, preparar un Pull Request, correr el pipeline completo de verificación o documentar una entrega de `[NOMBRE DEL PROYECTO]`.
 
-## Comandos canónicos del repositorio
+## Comandos canónicos de la aplicación derivada
 - Desarrollo: `[GESTOR_PAQUETES] run dev`
 - Verificación rápida (bucle diario → `FAST_PASS`): `bash scripts/verify.sh --fast`
 - Verificación completa (evidencia de candidato → `FULL_PASS`): `bash scripts/verify.sh`
@@ -28,6 +28,9 @@ Al configurar CI/CD, preparar un Pull Request, correr el pipeline completo de ve
 5. **Entrega siempre humana:** `FULL_PASS` no equivale automáticamente a `Ready`, y `Ready` jamás autoriza commit, push, apertura de PR, merge ni deploy sin aprobación explícita.
 
 Conserva `FAST_PASS`, `FULL_PASS` y el JSON 4R fuera del candidato: terminal, descripción del PR, artefacto CI o `.odd-evidence/` local ignorada. Usa `docs/tasks/<id>.md` solo para especificación literal, unidades, decisiones humanas, estado y reanudación; editarlo invalida la evidencia.
+
+## Antes de producción: escaneo de secretos
+En toda aplicación derivada, ejecuta un escaneo del **contenido** del código y la configuración versionada con la herramienta autorizada por el proyecto. El filtro de rutas sensibles de `verify.sh` no inspecciona secretos incrustados. Bloquea la entrega si falta evidencia o quedan hallazgos sin resolver. Registra herramienta, alcance, resultado y huella del candidato en la evidencia de entrega, sin valores sensibles.
 
 ## Variables de entorno requeridas (solo nombres, nunca valores)
 - `DATABASE_URL`: conexión con rol restringido (`app_user`, sin `BYPASSRLS`).

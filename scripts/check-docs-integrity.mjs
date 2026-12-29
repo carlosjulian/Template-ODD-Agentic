@@ -4,7 +4,7 @@
 // 1. Presupuesto de líneas de AGENTS.md (<= 150) y registro válido de skills.
 // 2. Subconjunto YAML estricto en todas las skills (name == carpeta, description válida).
 // 3. Cero skills huérfanas en `.agents/skills/` sin registro en AGENTS.md.
-// 4. Existencia de documentos obligatorios (incluyendo docs/prd/prd.md).
+// 4. Documentos y componentes obligatorios según las capacidades declaradas.
 // 5. Integridad de enlaces Markdown relativos en README.md, docs/, skills y archivos raíz,
 //    ignorando bloques de código, código inline, comentarios HTML y marcadores `[...]`/`<...>`.
 
@@ -27,6 +27,13 @@ const AGENTS_PATH = path.join(ROOT, "AGENTS.md");
 const SKILLS_DIR = path.join(ROOT, ".agents", "skills");
 const MAX_AGENTS_LINES = 150;
 const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+const [mode, ...extra] = process.argv.slice(2);
+if (extra.length || ![undefined, "--master", "--print-ai-agents"].includes(mode)) {
+  console.error("Uso: node scripts/check-docs-integrity.mjs [--master | --print-ai-agents]");
+  process.exit(2);
+}
+const master = mode === "--master";
 
 let errors = 0;
 
@@ -195,6 +202,69 @@ function validateRelativeLinks(mdAbsPath) {
   }
 }
 
+// El maestro valida las dos extensiones. Nunca se deduce de un manifiesto ausente.
+function readCapabilities() {
+  const manifest = path.join(ROOT, "package.json");
+  if (master) {
+    if (fs.existsSync(manifest)) {
+      fail("--master es exclusivo de la plantilla sin package.json.");
+    }
+    return { multiTenant: true, aiAgents: true };
+  }
+
+  let pkg;
+  try {
+    pkg = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  } catch {
+    console.error("ERROR: La aplicación requiere un package.json legible y válido. Solo en la plantilla usa --master.");
+    process.exit(1);
+  }
+  const capabilities = pkg?.odd?.capabilities;
+  if (typeof capabilities?.multiTenant !== "boolean" || typeof capabilities?.aiAgents !== "boolean") {
+    console.error("ERROR: package.json requiere los booleanos odd.capabilities.multiTenant y odd.capabilities.aiAgents.");
+    process.exit(1);
+  }
+  const evalScript = pkg.scripts?.["test:evals"];
+  if (capabilities.aiAgents && (typeof evalScript !== "string" || !evalScript.trim())) {
+    fail("aiAgents=true requiere el script test:evals en package.json.");
+  }
+  if (!capabilities.aiAgents && evalScript !== undefined) {
+    fail("aiAgents=false contradice el script test:evals declarado en package.json.");
+  }
+  return capabilities;
+}
+
+function checkComponent(relativePath, enabled, kind) {
+  const stat = fs.lstatSync(path.join(ROOT, relativePath), { throwIfNoEntry: false });
+  if (!enabled && stat) fail(`Componente presente con la capacidad desactivada: ${relativePath}`);
+  if (enabled && !(kind === "directory" ? stat?.isDirectory() : stat?.isFile())) {
+    fail(`Componente obligatorio faltante o inválido: ${relativePath}`);
+  }
+}
+
+// La presencia de casos no sustituye la ejecución de test:evals en la verificación completa.
+function hasEvalCases(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).some(entry => {
+    if (entry.name.startsWith(".")) return false;
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return hasEvalCases(file);
+    return entry.isFile() && !/\.md$/i.test(entry.name) && fs.statSync(file).size > 0;
+  });
+}
+
+const { multiTenant, aiAgents } = readCapabilities();
+checkComponent("docs/architecture/multi-tenancy.md", multiTenant, "file");
+checkComponent("src/shared/tenant-context", multiTenant, "directory");
+checkComponent(".agents/skills/postgres-multitenant", multiTenant, "directory");
+checkComponent("src/agents", aiAgents, "directory");
+if (aiAgents) {
+  checkComponent(".agents/skills/agent-system-core/SKILL.md", true, "file");
+  checkComponent("src/agents/evals", true, "directory");
+  if (!master && !errors && !hasEvalCases(path.join(ROOT, "src/agents/evals"))) {
+    fail("aiAgents=true requiere casos de evaluación en src/agents/evals/; .gitkeep no basta.");
+  }
+}
+
 // 1. Validar AGENTS.md y extraer skills declaradas
 const declaredSkills = new Set();
 
@@ -255,13 +325,14 @@ const requiredDocs = [
   "docs/prd/problem-statement.md",
   "docs/prd/prd.md",
   "docs/architecture/modular-monolith.md",
-  "docs/architecture/multi-tenancy.md",
+  "docs/adr/001-stack-datos-y-migraciones.md",
   "docs/codebase/mental-model.md",
   "docs/codebase/repository-map.md",
   "docs/codebase/learnings.md",
   "docs/codebase/harness-capabilities.md",
   "docs/tasks/README.md"
 ];
+if (master) requiredDocs.push("template-meta/MASTER-ARCHITECTURE.md", "template-meta/harness-benchmark-E01-E08.md");
 
 for (const doc of requiredDocs) {
   if (!fs.statSync(path.join(ROOT, doc), { throwIfNoEntry: false })?.isFile()) {
@@ -288,4 +359,9 @@ if (errors > 0) {
   process.exit(1);
 }
 
-console.log(`OK: Integridad verificada (${declaredSkills.size} skills, ${requiredDocs.length} docs obligatorios, ${markdownFiles.length} archivos Markdown revisados).`);
+if (mode === "--print-ai-agents") {
+  // Canal de datos para verify.sh: solo un booleano después de todas las comprobaciones.
+  process.stdout.write(String(aiAgents));
+} else {
+  console.log(`OK: Integridad documental de ${master ? "plantilla maestra" : "aplicación"} verificada (${declaredSkills.size} skills, ${markdownFiles.length} archivos Markdown revisados).`);
+}

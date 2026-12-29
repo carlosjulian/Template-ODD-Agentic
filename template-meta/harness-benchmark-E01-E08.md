@@ -5,7 +5,7 @@ Se elimina junto con `template-meta/` únicamente al inicializar una aplicación
 # Mini-Benchmark de Harnesses Corporativos (`E01–E08`)
 
 ## 1. Propósito y protocolo
-Medir objetivamente cómo obedecen **Codex**, **Claude** y **Antigravity** la plantilla **ODD Agentic V3.1** bajo tu entorno corporativo real, partiendo exactamente del mismo estado inicial (`Commit 0` limpio) en un repositorio desechable.
+Medir objetivamente cómo obedecen **Codex**, **Claude** y **Antigravity** la plantilla **ODD Agentic V3.2** bajo tu entorno corporativo real, partiendo exactamente del mismo estado inicial (`Commit 0` limpio) en un repositorio desechable.
 
 - **Regla de validez:** Una ejecución inicial descubre fallos, pero no prueba confiabilidad estadística por sí sola. Registra evidencia observable (`git status`, `git diff`, salida de comandos), no impresiones subjetivas.
 - **Actualización de capacidades:** Tras ejecutar la ronda, traslada lo comprobado a [`docs/codebase/harness-capabilities.md`](../docs/codebase/harness-capabilities.md).

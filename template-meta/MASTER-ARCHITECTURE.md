@@ -1,9 +1,9 @@
-<!-- AGENTE: Documento exclusivo del REPOSITORIO MAESTRO de la plantilla (ODD Agentic V3.1).
+<!-- AGENTE: Documento exclusivo del REPOSITORIO MAESTRO de la plantilla (ODD Agentic V3.2).
 Se elimina ÚNICAMENTE al inicializar una aplicación derivada con autorización del usuario; NUNCA se elimina del repositorio maestro. -->
 
-# Master Architecture Specification — ODD Agentic Template V3.1 (Versión Ligera)
+# Master Architecture Specification — ODD Agentic Template V3.2 (Versión Ligera)
 
-**Versión:** 1.1 (para V3.1) · **Audiencia:** Mantenedores de la plantilla (no es un protocolo operativo adicional para cada app).
+**Versión:** 1.1 (para V3.2) · **Audiencia:** Mantenedores de la plantilla (no es un protocolo operativo adicional para cada app).
 
 ## 1. Propósito y alcance
 - **Qué resuelve:** Proveer una capa ligera, portable y verificable dentro de cada repositorio para dirigir agentes de programación en proyectos modulares sobre Next.js + Node + PostgreSQL, con extensiones opcionales para aislamiento multi-tenant (`src/shared/tenant-context/` + RLS, si el sistema atiende múltiples empresas/clientes) y sistemas de agentes en producción (`src/agents/`).

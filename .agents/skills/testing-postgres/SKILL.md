@@ -21,6 +21,13 @@ Al diseñar o escribir pruebas en `tests/unit/`, `tests/integration/`, `tests/po
 - **`tests/postgres/` (mayor retorno de inversión):** Repositorios reales contra **PostgreSQL efímero en Testcontainers/Docker** usando el rol restringido (`app_user`, sin `BYPASSRLS`).
 - **`tests/e2e/`:** Solo flujos críticos de negocio y acceso en navegador (Playwright).
 
+## Escenarios según el comportamiento del módulo
+- **Autorización:** por cada regla de la [matriz del PRD](../../../docs/prd/prd.md), prueba en servidor un caso permitido y otro denegado sin efectos secundarios.
+- **Estados:** prueba transiciones válidas y el rechazo de las inválidas sin alterar el estado.
+- **Idempotencia y concurrencia:** repite la misma operación en serie y en paralelo; verifica un único efecto persistido. Rechaza reutilizar la clave con parámetros distintos.
+- **Integraciones:** simula una respuesta perdida tras un efecto externo y comprueba que la recuperación no lo duplica.
+- **Contratos de red:** cuando los consumidores se despliegan por separado, comprueba que las entradas, respuestas y errores sigan siendo compatibles con los clientes existentes.
+
 ## Matriz obligatoria de aislamiento Multi-Tenant (`tests/postgres/`)
 Todo módulo con persistencia multi-tenant debe probar estos 7 escenarios reales:
 1. **Tenant A lee propios:** permitido.
@@ -30,6 +37,8 @@ Todo módulo con persistencia multi-tenant debe probar estos 7 escenarios reales
 5. **Reutilización de conexión del pool (A → B):** cero contaminación de contexto entre transacciones consecutivas.
 6. **Transacciones concurrentes (A y B en paralelo):** aislamiento comprobado bajo `Promise.all`.
 7. **Operación fallida a mitad de transacción:** rollback limpio sin cambios parciales.
+
+Además, cuando aplique, verifica con el rol real de aplicación que una referencia cruzada entre tenants falle tanto al insertar como al actualizar y que las vistas respeten el aislamiento de A y B y la ausencia de contexto.
 
 ## Reglas anti-trampa (protección de compuertas)
 - Un test nuevo debe fallar primero contra la implementación anterior.

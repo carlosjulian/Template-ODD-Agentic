@@ -14,15 +14,29 @@ module.exports = {
     {
       name: "domain-must-be-pure",
       severity: "error",
-      comment: "La capa domain/ no puede depender de Next.js, React, drivers SQL ni de application/ o infrastructure/.",
+      comment: "El dominio no depende de adaptadores, agentes, persistencia ni casos de uso.",
       from: { path: "^src/modules/[^/]+/domain/" },
       to: {
         path: [
-          "^src/app/",
+          "^src/(app|agents|shared/db)/",
           "^src/modules/[^/]+/(application|infrastructure)/",
-          "^node_modules/(next|react|react-dom|pg|drizzle-orm|@prisma)/"
+          "(^|/)node_modules/(next|react|react-dom|pg|drizzle-orm|@prisma)/"
         ]
       }
+    },
+    {
+      name: "domain-no-node-core",
+      severity: "error",
+      comment: "El dominio no importa módulos nativos de Node.js, con o sin el prefijo node:.",
+      from: { path: "^src/modules/[^/]+/domain/" },
+      to: { dependencyTypes: ["core"] }
+    },
+    {
+      name: "application-uses-ports",
+      severity: "error",
+      comment: "Los casos de uso dependen de puertos, no de adaptadores concretos.",
+      from: { path: "^src/modules/[^/]+/application/" },
+      to: { path: ["^src/modules/[^/]+/infrastructure/", "^src/(app|shared/db)/"] }
     },
     {
       name: "no-cross-module-internals",
@@ -38,6 +52,20 @@ module.exports = {
       }
     },
     {
+      name: "external-module-entry-only",
+      severity: "error",
+      comment: "Los consumidores externos de producción solo acceden al index.ts raíz de cada módulo.",
+      from: { path: "^src/", pathNot: "^src/modules/[^/]+/" },
+      to: { path: "^src/modules/[^/]+/", pathNot: "^src/modules/[^/]+/index\\.ts$" }
+    },
+    {
+      name: "shared-independent",
+      severity: "error",
+      comment: "La base compartida no depende de módulos de negocio, adaptadores de entrega ni agentes.",
+      from: { path: "^src/shared/" },
+      to: { path: "^src/(modules|app|agents)/" }
+    },
+    {
       name: "no-direct-db-in-nextjs-app",
       severity: "error",
       comment: "src/app/ (páginas, rutas, Server Actions) no puede importar drivers de BD ni infrastructure/ directamente; debe llamar casos de uso o API pública de módulos.",
@@ -46,7 +74,7 @@ module.exports = {
         path: [
           "^src/modules/[^/]+/infrastructure/",
           "^src/shared/db/",
-          "^node_modules/(pg|drizzle-orm|@prisma)/"
+          "(^|/)node_modules/(pg|drizzle-orm|@prisma)/"
         ]
       }
     },

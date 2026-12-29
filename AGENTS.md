@@ -5,7 +5,8 @@ Al inicializar un proyecto derivado, lee `BOOTSTRAP-AGENT.md` en modo solo lectu
 
 # [NOMBRE DEL PROYECTO] · Sistema Operativo ODD
 
-Comandos: `[GESTOR_PAQUETES] run dev` · `[GESTOR_PAQUETES] run build` · `bash scripts/verify.sh --fast` · `bash scripts/verify.sh`
+Maestro: `node scripts/check-docs-integrity.mjs --master` (solo integridad documental, sin certificar la aplicación).
+Aplicación derivada: `[GESTOR_PAQUETES] run dev` · `[GESTOR_PAQUETES] run build` · `bash scripts/verify.sh --fast` · `bash scripts/verify.sh`
 
 Lee cada `SKILL.md` aplicable **antes** de escribir código. Toda skill presente en `.agents/skills/` debe estar registrada aquí, incluso si es opcional. Prefijo `[PREFIJO_PROYECTO]-*`: local; resto: portable.
 
@@ -29,7 +30,7 @@ Lee cada `SKILL.md` aplicable **antes** de escribir código. Toda skill presente
 ## 2. Verificación, Protección de Compuertas y Alto Riesgo
 - **Niveles de guardrails:** Las reglas en Markdown son **declarativas** (orientan); `scripts/verify.sh` y los diffs son **detectivos**; los permisos del IDE y CI protegido son **preventivos**. No presentes una regla declarativa como garantía preventiva.
 - **Test-first por defecto:** 1 test RED por cada regla nueva + 1 test de regresión por conducta tocada. Prioriza PostgreSQL real sobre mocks en persistencia.
-- **Anti-trampa en compuertas (prohibido sin autorización explícita):** No modifiques `scripts/verify.sh`, scripts de calidad en `package.json`, `.dependency-cruiser.cjs`, `knip.json`, configuraciones de runners (Vitest/Playwright/ESLint/TS), umbrales de cobertura, exclusiones ni workflows de CI; ni añadas `.skip` o debilites tests existentes. Todo cambio en compuertas es **High-Risk**.
+- **Anti-trampa en compuertas (prohibido sin autorización explícita):** No modifiques `scripts/verify.sh`, `scripts/check-docs-integrity.mjs`, scripts de calidad ni `odd.capabilities` en `package.json`, `.dependency-cruiser.cjs`, `knip.json`, configuraciones de runners (Vitest/Playwright/ESLint/TS), umbrales de cobertura, exclusiones ni workflows de CI; ni añadas `.skip` o debilites tests existentes. Todo cambio en compuertas es **High-Risk**.
 - **Límite de bucle:** Si `scripts/verify.sh` falla **2 veces seguidas** por la misma causa, detén el ciclo y escala a `Needs your decision` con el diagnóstico crudo.
 - **Zonas High-Risk (disparan `high-risk-4r-review` independiente):** migraciones SQL, esquema, auth/RBAC/sesiones, *(RLS/`tenant_id` si es multi-tenant)*, secretos, contratos públicos entre módulos, compuertas de calidad, concurrencia, efectos externos (pagos/webhooks/APIs/ERPs), `src/agents/tools/write/` o falta de cobertura. Máximo 1 ronda de corrección seguida de **recheck independiente** sobre el nuevo candidato.
 - **Seguridad y memoria:** Prohibido leer, imprimir o commitear `.env`, `.env.*` (excepto `.env.example` sin secretos), claves privadas o credenciales. Registra aprendizajes en [`docs/codebase/learnings.md`](./docs/codebase/learnings.md) con procedencia (`confirmado` vs. `hipótesis`). Patrón *Ratchet*: cero deuda nueva.

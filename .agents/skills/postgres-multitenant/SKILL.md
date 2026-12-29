@@ -11,7 +11,7 @@ description: Esquemas PostgreSQL multi-tenant, Row-Level Security (RLS) fail-clo
 Al crear o editar migraciones SQL, definiciones de tablas, consultas críticas, índices, propagación de `tenant_id` o políticas RLS. **Todo cambio bajo esta skill es automáticamente zona HIGH-RISK (requiere [`high-risk-4r-review`](../high-risk-4r-review/SKILL.md)).**
 
 ## Reglas de esquema y aislamiento (RLS)
-1. **Columna obligatoria:** Toda tabla con datos de negocio lleva `tenant_id UUID NOT NULL`.
+1. **Columna obligatoria:** Toda tabla con datos propios de un tenant lleva `tenant_id UUID NOT NULL`.
 2. **RLS forzado:** Toda tabla multi-tenant debe activar y forzar RLS en la misma migración que la crea:
    ```sql
    ALTER TABLE <tabla> ENABLE ROW LEVEL SECURITY;
@@ -28,14 +28,11 @@ Al crear o editar migraciones SQL, definiciones de tablas, consultas críticas, 
    SELECT set_config('app.current_tenant_id', $1, true);
    ```
    **No uses** `SET LOCAL app.current_tenant_id = $1` (PostgreSQL no admite parámetros `$1` en `SET LOCAL`) ni `set_config(..., false)` a nivel sesión en un pool compartido.
+6. **Referencias del mismo tenant:** Las comprobaciones de integridad referencial omiten RLS. Exige `FOREIGN KEY (tenant_id, ref_id) REFERENCES tabla (tenant_id, id)` y una clave primaria o única sobre `(tenant_id, id)` en el destino. No aplica a referencias a catálogos globales sin tenant.
+7. **Vistas de aplicación:** En PostgreSQL 15 o posterior, usa `WITH (security_invoker = true)` sobre datos multi-tenant para aplicar permisos y políticas del invocador. Concede al rol de aplicación solo los privilegios necesarios sobre la vista y sus relaciones base. Si la versión no admite esta opción, no expongas la vista sin una alternativa de aislamiento revisada y probada.
 
-## Reglas de migraciones (*Expand-and-Contract*)
-Para evitar bloqueos de tablas y caídas en despliegues continuos:
-1. **Cambios destructivos bloqueados sin decisión humana:** Nunca ejecutes `DROP TABLE`, `DROP COLUMN` o cambios de tipo incompatibles en un solo paso sin `Needs your decision`.
-2. **Patrón en dos fases:**
-   - *Expand:* agrega nueva columna nullable o tabla nueva + doble escritura / backfill por lotes.
-   - *Contract:* en un despliegue posterior, cuando ningún código lea el campo antiguo, agrega `NOT NULL` (con `NOT VALID` + `VALIDATE CONSTRAINT`) y retira lo viejo.
-3. **Índices en tablas grandes:** Preferir `CREATE INDEX CONCURRENTLY` cuando la herramienta de migraciones lo soporte.
+## Reglas de migraciones
+Aplica el [ADR-001](../../../docs/adr/001-stack-datos-y-migraciones.md) para roles, `withTenantTransaction(fn)`, cambios destructivos, *expand-and-contract*, límites de bloqueo e índices concurrentes.
 
 ## Criterios de verificación antes de cerrar
 - La migración corre limpia sobre una base vacía y es segura en producción.

@@ -137,10 +137,11 @@ run_pkg_script() {
 [[ "$MODE" == fingerprint ]] || echo "==> [1/7] Entorno, línea base Git y huella inicial del candidato"
 command -v git  >/dev/null 2>&1 || { echo "ERROR: git es obligatorio para calcular CANDIDATE_FINGERPRINT. No se emite certificación." >&2; exit 1; }
 
-if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if ! REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || [[ -z "$REPO_ROOT" ]]; then
   echo "ERROR: Este directorio no es un repositorio Git válido. No se emite certificación." >&2
   exit 1
 fi
+cd -- "$REPO_ROOT" || exit 1
 
 # REVIEW_BASE_SHA es el inicio fijo de la unidad (lo proporciona quien revisa).
 # No se deduce de HEAD ni entra en la huella. El alcance se obtiene con
@@ -173,7 +174,11 @@ command -v "$PKG_MGR" >/dev/null 2>&1 || { echo "ERROR: $PKG_MGR no está instal
 
 
 echo "==> [2/7] Integridad de documentación, AGENTS.md, frontmatter y enlaces"
-node scripts/check-docs-integrity.mjs
+AI_AGENTS="$(node scripts/check-docs-integrity.mjs --print-ai-agents)" || exit 1
+if [[ "$AI_AGENTS" != true && "$AI_AGENTS" != false ]]; then
+  echo "ERROR: No se pudo determinar odd.capabilities.aiAgents." >&2
+  exit 1
+fi
 
 echo "==> [3/7] Tipado estricto (TypeScript vía $PKG_MGR)"
 run_pkg_script "typecheck" "true"
@@ -190,9 +195,10 @@ run_pkg_script "test:integration" "true"
 if [[ "$MODE" == "full" ]]; then
   echo "==> [6/7] PostgreSQL real (Testcontainers / RLS) y Evals de agentes"
   command -v docker >/dev/null 2>&1 || { echo "ERROR: Docker es obligatorio para verificar PostgreSQL." >&2; exit 1; }
+  docker info >/dev/null 2>&1 || { echo "ERROR: El servicio de Docker no está disponible o no es accesible." >&2; exit 1; }
   run_pkg_script "test:postgres" "true"
 
-  if [[ -d "src/agents/evals" ]]; then
+  if [[ "$AI_AGENTS" == true ]]; then
     run_pkg_script "test:evals" "true"
   fi
 

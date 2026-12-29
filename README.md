@@ -10,7 +10,18 @@ Este proyecto está estructurado como un **Monolito Modular con Arquitectura Hex
 
 - **Stack base:** Next.js (App Router) · Node.js · TypeScript estricto · PostgreSQL · `[STACK_ORM_O_DRIVER]`
 - **Gobernanza de agentes:** [`AGENTS.md`](./AGENTS.md) (fuente canónica) + punteros delgados [`CLAUDE.md`](./CLAUDE.md) y [`GEMINI.md`](./GEMINI.md) + `.agents/skills/` (carga bajo demanda)
-- **Puerta única de calidad:** `bash scripts/verify.sh` (`--fast` produce `FAST_PASS`; completo produce `FULL_PASS`)
+- **Puerta de calidad de la aplicación:** `bash scripts/verify.sh` (`--fast` produce `FAST_PASS`; completo produce `FULL_PASS`)
+
+## Qué verificar en cada repositorio
+
+| Contexto | Comprobación desde la raíz |
+| :--- | :--- |
+| Plantilla maestra (sin `package.json`) | `node scripts/check-docs-integrity.mjs --master` exige las dos extensiones, documentos, enlaces y skills. No ejecuta pruebas ni emite `FAST_PASS` o `FULL_PASS`. Valida los cambios funcionales en una derivada desechable. |
+| Aplicación derivada | `node scripts/check-docs-integrity.mjs` comprueba también las capacidades de producto. Ejecuta `bash scripts/verify.sh --fast` para iterar y `bash scripts/verify.sh` para la verificación completa. |
+
+En la derivada, `package.json` declara dos booleanos obligatorios en `odd.capabilities`: `multiTenant` controla el aislamiento y `aiAgents` exige evaluaciones de IA si está activo. Su ausencia o incoherencia bloquea la validación; no convierte la aplicación en plantilla. Consulta el [protocolo de inicialización](./BOOTSTRAP-AGENT.md).
+
+La verificación completa exige Docker operativo y PostgreSQL real incluso sin multi-tenancy. Con IA requiere además `test:evals` y casos en `src/agents/evals/`; la verificación rápida comprueba la configuración pero no ejecuta las evaluaciones.
 
 ## Tres niveles de guardrails (sin falsa seguridad)
 
@@ -40,9 +51,9 @@ Este proyecto está estructurado como un **Monolito Modular con Arquitectura Hex
    > *"Lee `BOOTSTRAP-AGENT.md` en modo solo lectura y ayúdame a inicializar este proyecto."*
 2. Configura la lista de bloqueo nativa de tu IDE tomando como base [`.agents/security-deny-list.example.json`](./.agents/security-deny-list.example.json).
 3. Completa la definición inicial en [`docs/prd/problem-statement.md`](./docs/prd/problem-statement.md), [`docs/prd/prd.md`](./docs/prd/prd.md), [`docs/architecture/modular-monolith.md`](./docs/architecture/modular-monolith.md) y [`docs/adr/001-stack-datos-y-migraciones.md`](./docs/adr/001-stack-datos-y-migraciones.md).
-4. Establece el **Commit 0** (`chore: línea base inicial con arnés ODD V3.1`) para fijar una línea base estable (`HEAD`) antes de desarrollar el primer módulo.
+4. Establece el **Commit 0** (`chore: línea base inicial con arnés ODD V3.2`) para fijar una línea base estable (`HEAD`) antes de desarrollar el primer módulo.
 
-## Comandos principales
+## Comandos principales de la aplicación derivada
 
 ```bash
 # Desarrollo local
